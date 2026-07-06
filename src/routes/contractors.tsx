@@ -2,9 +2,10 @@ import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { z } from "zod";
-import { BadgeCheck, Check, ChevronsUpDown } from "lucide-react";
+import { BadgeCheck, Check, ChevronsUpDown, SlidersHorizontal } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import {
   Command,
   CommandEmpty,
@@ -233,6 +234,32 @@ function FilterBar({
   );
 }
 
+function ResponsiveFilters(props: React.ComponentProps<typeof FilterBar>) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <div className="hidden md:block">
+        <FilterBar {...props} />
+      </div>
+      <div className="md:hidden">
+        <Sheet open={open} onOpenChange={setOpen}>
+          <SheetTrigger asChild>
+            <Button variant="outline"><SlidersHorizontal className="mr-2 h-4 w-4" />Filters</Button>
+          </SheetTrigger>
+          <SheetContent side="bottom" className="max-h-[80vh] overflow-y-auto">
+            <SheetHeader>
+              <SheetTitle>Filters</SheetTitle>
+            </SheetHeader>
+            <div className="mt-4">
+              <FilterBar {...props} />
+            </div>
+          </SheetContent>
+        </Sheet>
+      </div>
+    </>
+  );
+}
+
 function useDirectorySearch(
   search: z.infer<typeof directorySearch>,
   cities: { id: string; slug: string }[] | undefined,
@@ -385,7 +412,7 @@ function DirectoryPage() {
         {totalCount > 0 ? `${totalCount} verified pros and counting.` : "Search verified pros by trade, city, and license."}
       </p>
       <div className="mt-6">
-        <FilterBar search={search} cities={cities ?? []} trades={trades ?? []} />
+        <ResponsiveFilters search={search} cities={cities ?? []} trades={trades ?? []} />
       </div>
       <ResultsGrid rows={rows} isLoading={isLoading} isError={isError} onRetry={refetch} cities={cities ?? []} />
       <DirectoryPagination page={search.page} totalCount={totalCount} />
