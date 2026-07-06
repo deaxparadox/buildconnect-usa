@@ -1,8 +1,8 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { z } from "zod";
-import { Check, ChevronsUpDown, Search } from "lucide-react";
+import { BadgeCheck, Check, ChevronsUpDown } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
@@ -16,6 +16,16 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Card } from "@/components/ui/card";
+import {
+  Pagination,
+  PaginationContent,
+  PaginationItem,
+  PaginationLink,
+  PaginationNext,
+  PaginationPrevious,
+} from "@/components/ui/pagination";
 import { cn } from "@/lib/utils";
 
 const directorySearch = z.object({
@@ -252,6 +262,115 @@ function useDirectorySearch(
   });
 }
 
+function ContractorCard({ row, cityName }: { row: ContractorSearchRow; cityName?: string }) {
+  return (
+    <Link to="/contractor/$slug" params={{ slug: row.slug }}>
+      <Card className="p-5 transition-shadow hover:shadow-md">
+        <div className="flex items-center gap-3">
+          <div className="h-12 w-12 shrink-0 border border-border bg-muted">
+            {row.logo_url ? (
+              <img src={row.logo_url} alt={row.company_name} className="h-full w-full object-cover" />
+            ) : (
+              <div className="flex h-full w-full items-center justify-center text-lg font-bold text-gold">
+                {row.company_name.charAt(0)}
+              </div>
+            )}
+          </div>
+          <div>
+            <div className="flex items-center gap-1">
+              <span className="font-display font-bold">{row.company_name}</span>
+              {row.verification_status === "verified" && <BadgeCheck className="h-4 w-4 text-gold" />}
+            </div>
+            {cityName && <span className="text-xs text-muted-foreground">{cityName}, {row.state}</span>}
+          </div>
+        </div>
+        {row.tagline && <p className="mt-3 text-sm text-muted-foreground">{row.tagline}</p>}
+      </Card>
+    </Link>
+  );
+}
+
+function ResultsGrid({
+  rows,
+  isLoading,
+  isError,
+  onRetry,
+  cities,
+}: {
+  rows: ContractorSearchRow[] | undefined;
+  isLoading: boolean;
+  isError: boolean;
+  onRetry: () => void;
+  cities: { id: string; name: string }[];
+}) {
+  if (isLoading) {
+    return (
+      <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {Array.from({ length: 6 }).map((_, i) => (
+          <Skeleton key={i} className="h-28" />
+        ))}
+      </div>
+    );
+  }
+  if (isError) {
+    return (
+      <div className="mt-8 border border-border bg-card p-8 text-center">
+        <p className="text-sm text-destructive">Couldn't load contractors.</p>
+        <Button variant="outline" className="mt-3" onClick={onRetry}>Retry</Button>
+      </div>
+    );
+  }
+  if (!rows || rows.length === 0) {
+    return (
+      <div className="mt-8 border border-border bg-card p-8 text-center text-muted-foreground">
+        No contractors match your filters.
+      </div>
+    );
+  }
+  return (
+    <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {rows.map((row) => (
+        <ContractorCard key={row.id} row={row} cityName={cities.find((c) => c.id === row.city_id)?.name} />
+      ))}
+    </div>
+  );
+}
+
+function DirectoryPagination({ page, totalCount }: { page: number; totalCount: number }) {
+  const navigate = useNavigate({ from: Route.fullPath });
+  const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
+  if (totalPages <= 1) return null;
+  return (
+    <Pagination className="mt-8">
+      <PaginationContent>
+        <PaginationItem>
+          <PaginationPrevious
+            href="#"
+            onClick={(e) => { e.preventDefault(); if (page > 1) navigate({ search: (p) => ({ ...p, page: page - 1 }) }); }}
+          />
+        </PaginationItem>
+        {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
+          <PaginationItem key={p}>
+            <PaginationLink
+              href="#"
+              isActive={p === page}
+              onClick={(e) => { e.preventDefault(); navigate({ search: (prev) => ({ ...prev, page: p }) }); }}
+            >
+              {p}
+            </PaginationLink>
+          </PaginationItem>
+        ))}
+        <PaginationItem>
+          <PaginationNext
+            href="#"
+            onClick={(e) => { e.preventDefault(); if (page < totalPages) navigate({ search: (p) => ({ ...p, page: page + 1 }) }); }}
+          />
+        </PaginationItem>
+      </PaginationContent>
+    </Pagination>
+  );
+}
+
 function DirectoryPage() {
   const search = Route.useSearch();
   const { data: cities } = useCities();
@@ -268,12 +387,8 @@ function DirectoryPage() {
       <div className="mt-6">
         <FilterBar search={search} cities={cities ?? []} trades={trades ?? []} />
       </div>
-      <div className="mt-10 flex items-center gap-3 border border-border bg-card p-4">
-        <Search className="h-5 w-5 text-muted-foreground" />
-        <span className="text-sm text-muted-foreground">
-          {isLoading ? "Loading…" : isError ? "Failed to load." : `${rows?.length ?? 0} results on this page`}
-        </span>
-      </div>
+      <ResultsGrid rows={rows} isLoading={isLoading} isError={isError} onRetry={refetch} cities={cities ?? []} />
+      <DirectoryPagination page={search.page} totalCount={totalCount} />
     </div>
   );
 }
