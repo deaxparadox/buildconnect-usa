@@ -1,8 +1,22 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import { z } from "zod";
-import { Search } from "lucide-react";
+import { Check, ChevronsUpDown, Search } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from "@/components/ui/command";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import { cn } from "@/lib/utils";
 
 const directorySearch = z.object({
   trades: z.array(z.string()).catch([]),
@@ -86,10 +100,130 @@ function useTrades() {
   });
 }
 
-function useDirectorySearch(search: z.infer<typeof directorySearch>) {
-  const { data: cities } = useCities();
-  const { data: trades } = useTrades();
+function FilterBar({
+  search,
+  cities,
+  trades,
+}: {
+  search: z.infer<typeof directorySearch>;
+  cities: { id: string; slug: string; name: string }[];
+  trades: { id: string; slug: string; name: string }[];
+}) {
+  const navigate = useNavigate({ from: Route.fullPath });
+  const [cityOpen, setCityOpen] = useState(false);
+  const [tradeOpen, setTradeOpen] = useState(false);
+  const selectedCity = cities.find((c) => c.slug === search.city);
 
+  function updateSearch(patch: Partial<z.infer<typeof directorySearch>>) {
+    navigate({ search: (prev) => ({ ...prev, ...patch, page: 1 }) });
+  }
+
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <Input
+        placeholder="Company name"
+        defaultValue={search.q}
+        onChange={(e) => updateSearch({ q: e.target.value })}
+        className="max-w-xs"
+      />
+
+      <Popover open={cityOpen} onOpenChange={setCityOpen}>
+        <PopoverTrigger asChild>
+          <Button variant="outline" role="combobox" aria-expanded={cityOpen} className="justify-between">
+            {selectedCity ? selectedCity.name : "Any city"}
+            <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent className="w-64 p-0">
+          <Command>
+            <CommandInput placeholder="Search city…" />
+            <CommandList>
+              <CommandEmpty>No city found.</CommandEmpty>
+              <CommandGroup>
+                <CommandItem onSelect={() => { updateSearch({ city: undefined }); setCityOpen(false); }}>
+                  Any city
+                </CommandItem>
+                {cities.map((c) => (
+                  <CommandItem
+                    key={c.id}
+                    value={c.name}
+                    onSelect={() => { updateSearch({ city: c.slug }); setCityOpen(false); }}
+                  >
+                    <Check className={cn("mr-2 h-4 w-4", search.city === c.slug ? "opacity-100" : "opacity-0")} />
+                    {c.name}
+                  </CommandItem>
+                ))}
+              </CommandGroup>
+            </CommandList>
+          </Command>
+        </PopoverContent>
+      </Popover>
+
+      <Popover open={tradeOpen} onOpenChange={setTradeOpen}>
+        <PopoverTrigger asChild>
+          <Button variant="outline" role="combobox" aria-expanded={tradeOpen} className="justify-between">
+            {search.trades.length ? `${search.trades.length} trade${search.trades.length > 1 ? "s" : ""}` : "Any trade"}
+            <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent className="w-64 p-0">
+          <Command>
+            <CommandInput placeholder="Search trade…" />
+            <CommandList>
+              <CommandEmpty>No trade found.</CommandEmpty>
+              <CommandGroup>
+                {trades.map((t) => {
+                  const checked = search.trades.includes(t.slug);
+                  return (
+                    <CommandItem
+                      key={t.id}
+                      value={t.name}
+                      onSelect={() =>
+                        updateSearch({
+                          trades: checked ? search.trades.filter((s) => s !== t.slug) : [...search.trades, t.slug],
+                        })
+                      }
+                    >
+                      <Check className={cn("mr-2 h-4 w-4", checked ? "opacity-100" : "opacity-0")} />
+                      {t.name}
+                    </CommandItem>
+                  );
+                })}
+              </CommandGroup>
+            </CommandList>
+          </Command>
+        </PopoverContent>
+      </Popover>
+
+      <select
+        className="h-9 border border-input bg-transparent px-3 text-sm"
+        value={search.sort}
+        onChange={(e) => updateSearch({ sort: e.target.value as typeof search.sort })}
+      >
+        <option value="relevant">Most relevant</option>
+        <option value="newest">Newest</option>
+        <option value="alphabetical">Alphabetical</option>
+      </select>
+
+      {search.trades.map((slug) => {
+        const t = trades.find((tr) => tr.slug === slug);
+        if (!t) return null;
+        return (
+          <Badge key={slug} variant="outline" className="gap-1">
+            {t.name}
+            <button onClick={() => updateSearch({ trades: search.trades.filter((s) => s !== slug) })}>×</button>
+          </Badge>
+        );
+      })}
+    </div>
+  );
+}
+
+function useDirectorySearch(
+  search: z.infer<typeof directorySearch>,
+  cities: { id: string; slug: string }[] | undefined,
+  trades: { id: string; slug: string }[] | undefined,
+) {
   return useQuery({
     queryKey: ["contractor-search", search, !!cities, !!trades],
     enabled: !!cities && !!trades,
@@ -115,7 +249,9 @@ function useDirectorySearch(search: z.infer<typeof directorySearch>) {
 
 function DirectoryPage() {
   const search = Route.useSearch();
-  const { data: rows, isLoading, isError, refetch } = useDirectorySearch(search);
+  const { data: cities } = useCities();
+  const { data: trades } = useTrades();
+  const { data: rows, isLoading, isError, refetch } = useDirectorySearch(search, cities, trades);
   const totalCount = rows?.[0]?.total_count ?? 0;
 
   return (
@@ -124,6 +260,9 @@ function DirectoryPage() {
       <p className="mt-3 max-w-2xl text-muted-foreground">
         {totalCount > 0 ? `${totalCount} verified pros and counting.` : "Search verified pros by trade, city, and license."}
       </p>
+      <div className="mt-6">
+        <FilterBar search={search} cities={cities ?? []} trades={trades ?? []} />
+      </div>
       <div className="mt-10 flex items-center gap-3 border border-border bg-card p-4">
         <Search className="h-5 w-5 text-muted-foreground" />
         <span className="text-sm text-muted-foreground">
