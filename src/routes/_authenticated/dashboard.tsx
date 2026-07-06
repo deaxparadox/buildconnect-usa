@@ -28,13 +28,18 @@ function DashboardPage() {
   const { data: profile, isLoading: loadingProfile } = useQuery({
     queryKey: ["contractor_profile", user.id],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("contractor_profiles")
-        .select("*, contractor_trades(trade_id)")
-        .eq("user_id", user.id)
-        .maybeSingle();
+      // phone/email/license_number/license_state aren't SELECT-granted to
+      // `authenticated` (see the security-fixes migration) — this RPC is the
+      // owner's own carve-out to read their own contact fields.
+      const { data, error } = await (supabase as any).rpc("get_own_contractor_profile");
       if (error) throw error;
-      return data;
+      if (!data) return null;
+      const { data: trades, error: tradesError } = await supabase
+        .from("contractor_trades")
+        .select("trade_id")
+        .eq("contractor_id", data.id);
+      if (tradesError) throw tradesError;
+      return { ...data, contractor_trades: trades };
     },
   });
 
@@ -145,10 +150,13 @@ function DashboardPage() {
         logo_url: form.logo_url || null,
       };
 
+      // .select("id") only — phone/email/license_number/license_state aren't
+      // SELECT-granted to `authenticated`, and RETURNING enforces the same
+      // column privileges as SELECT, so returning "*" here would fail.
       const { data: saved, error } = await supabase
         .from("contractor_profiles")
         .upsert(payload, { onConflict: "user_id" })
-        .select()
+        .select("id")
         .single();
       if (error) throw error;
 

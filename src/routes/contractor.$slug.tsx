@@ -1,6 +1,6 @@
 import { createFileRoute, notFound, Link } from "@tanstack/react-router";
-import { useSuspenseQuery, useQuery, queryOptions } from "@tanstack/react-query";
-import { BadgeCheck, Globe, Phone, Mail, MapPin, Instagram, Facebook, Linkedin, Lock } from "lucide-react";
+import { useSuspenseQuery, queryOptions } from "@tanstack/react-query";
+import { BadgeCheck, Globe, MapPin, Instagram, Facebook, Linkedin, Lock } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -22,20 +22,10 @@ const contractorQuery = (slug: string) =>
     },
   });
 
-const contractorContactQuery = (slug: string, enabled: boolean) =>
-  queryOptions({
-    queryKey: ["contractor-contact", slug],
-    enabled,
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("contractor_profiles")
-        .select("phone, email, license_number, license_state")
-        .eq("slug", slug)
-        .maybeSingle();
-      if (error) throw error;
-      return data;
-    },
-  });
+// Raw contact fields (phone/email/license) have no controlled reveal path
+// yet — that's messaging, landing in V1 Week 2. Nobody but the owner/admin
+// can read them (see the security-fixes migration), so there's nothing to
+// query here for a visitor; the UI below just says so honestly.
 
 export const Route = createFileRoute("/contractor/$slug")({
   loader: ({ context, params }) => context.queryClient.ensureQueryData(contractorQuery(params.slug)),
@@ -70,11 +60,6 @@ function ContractorPage() {
   const { slug } = Route.useParams();
   const { data: c } = useSuspenseQuery(contractorQuery(slug));
   const { user } = useAuth();
-  const { data: contact } = useQuery(contractorContactQuery(slug, !!user));
-  const phone = contact?.phone;
-  const email = contact?.email;
-  const license_number = contact?.license_number;
-  const license_state = contact?.license_state;
   const trades = (c.contractor_trades ?? []).map((t: any) => t.trades).filter(Boolean);
 
   return (
@@ -110,13 +95,7 @@ function ContractorPage() {
                 {c.team_size && <span>{c.team_size} team</span>}
               </div>
             </div>
-            {user ? (
-              (phone || email) && (
-                <Button className="bg-gold text-gold-foreground hover:bg-gold/90" asChild>
-                  <a href={email ? `mailto:${email}` : `tel:${phone}`}>Contact</a>
-                </Button>
-              )
-            ) : (
+            {!user && (
               <Button className="bg-gold text-gold-foreground hover:bg-gold/90" asChild>
                 <Link to="/auth"><Lock className="mr-2 h-4 w-4" />Sign in to contact</Link>
               </Button>
@@ -157,10 +136,7 @@ function ContractorPage() {
                 <li className="flex items-center gap-2"><Globe className="h-4 w-4 text-muted-foreground" /><a className="underline" href={c.website} target="_blank" rel="noreferrer">Website</a></li>
               )}
               {user ? (
-                <>
-                  {phone && <li className="flex items-center gap-2"><Phone className="h-4 w-4 text-muted-foreground" />{phone}</li>}
-                  {email && <li className="flex items-center gap-2"><Mail className="h-4 w-4 text-muted-foreground" />{email}</li>}
-                </>
+                <li className="text-muted-foreground">Contact details are shared once you're connected — messaging is launching soon.</li>
               ) : (
                 <li className="flex items-center gap-2 text-muted-foreground"><Lock className="h-4 w-4" /><Link to="/auth" className="underline">Sign in</Link> to see phone & email</li>
               )}
@@ -177,11 +153,10 @@ function ContractorPage() {
           <div className="border border-border bg-card p-6">
             <h3 className="font-display text-sm font-bold uppercase">Credentials</h3>
             <ul className="mt-3 space-y-2 text-sm text-foreground/80">
-              {user && license_number && <li>License #{license_number}{license_state ? ` (${license_state})` : ""}</li>}
               {c.insurance_verified && <li className="flex items-center gap-1"><BadgeCheck className="h-4 w-4 text-gold" /> Insured</li>}
               {c.bonded && <li className="flex items-center gap-1"><BadgeCheck className="h-4 w-4 text-gold" /> Bonded</li>}
-              {!user && <li className="flex items-center gap-2 text-muted-foreground"><Lock className="h-4 w-4" /><Link to="/auth" className="underline">Sign in</Link> to see license #</li>}
-              {user && !license_number && !c.insurance_verified && !c.bonded && (
+              {!user && <li className="flex items-center gap-2 text-muted-foreground"><Lock className="h-4 w-4" /><Link to="/auth" className="underline">Sign in</Link> to see more</li>}
+              {user && !c.insurance_verified && !c.bonded && (
                 <li className="text-muted-foreground">No credentials listed.</li>
               )}
             </ul>
