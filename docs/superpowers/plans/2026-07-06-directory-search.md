@@ -747,7 +747,7 @@ git commit -m "Add directory search data layer (RPC-backed, URL-param-driven)"
 
 **Interfaces:**
 - Consumes: `directorySearch` schema, `useCities`/`useTrades` from Task 5.
-- Produces: filter bar UI that updates the URL search params (consumed unchanged by Task 7's results grid and Task 8's mobile sheet, which just wrap this same JSX block differently).
+- Produces: filter bar UI that updates the URL search params (consumed unchanged by Task 8's results grid and Task 9's mobile sheet, which just wrap this same JSX block differently).
 
 - [ ] **Step 1: Add the filter bar component**
 
@@ -951,7 +951,194 @@ git commit -m "Add directory filter bar (trade multi-select, city combobox, sear
 
 ---
 
-### Task 7: Results grid, pagination, loading/empty/error states
+### Task 7: Comma-separated `trades` URL param (fixes JSON-array serialization)
+
+**Files:**
+- Modify: `src/routes/contractors.tsx`
+
+**Interfaces:**
+- Changes `directorySearch.trades` from `z.array(z.string())` to `z.string()` — a comma-joined string, not an array. Every place that reads/writes `search.trades` as an array now derives it locally via `.split(",")` / rebuilds it via `.join(",")`.
+
+**Why this task exists:** Task 5 defined `trades: z.array(z.string()).catch([])`. TanStack Router's default search serializer JSON-encodes non-primitive values, so the URL renders as `?trades=%5B%22framing%22%5D` instead of the human-readable `?trades=framing,roofing` the design spec calls for (`docs/specs/2026-07-06-directory-search-design.md`: "shareable/bookmarkable... doubles as the foundation for the SEO city/trade pages"). Found during Task 6's review. Storing `trades` as a plain string sidesteps the array-serialization problem entirely, with no router-level configuration changes (smaller blast radius than a custom `stringifySearch`/`parseSearch`).
+
+- [ ] **Step 1: Change the schema**
+
+Find this in `contractors.tsx`:
+
+```tsx
+const directorySearch = z.object({
+  trades: z.array(z.string()).catch([]),
+  city: z.string().optional(),
+  q: z.string().catch(""),
+  sort: z.enum(["relevant", "newest", "alphabetical"]).catch("relevant"),
+  page: z.number().int().min(1).catch(1),
+});
+```
+
+Replace it with:
+
+```tsx
+const directorySearch = z.object({
+  trades: z.string().catch(""),
+  city: z.string().optional(),
+  q: z.string().catch(""),
+  sort: z.enum(["relevant", "newest", "alphabetical"]).catch("relevant"),
+  page: z.number().int().min(1).catch(1),
+});
+```
+
+- [ ] **Step 2: Update `FilterBar` to derive the array locally**
+
+Find this at the top of `FilterBar`'s body (right after the `selectedCity` line):
+
+```tsx
+  const selectedCity = cities.find((c) => c.slug === search.city);
+
+  function updateSearch(patch: Partial<z.infer<typeof directorySearch>>) {
+    navigate({ search: (prev) => ({ ...prev, ...patch, page: 1 }) });
+  }
+```
+
+Replace it with:
+
+```tsx
+  const selectedCity = cities.find((c) => c.slug === search.city);
+  const selectedTrades = search.trades ? search.trades.split(",") : [];
+
+  function updateSearch(patch: Partial<z.infer<typeof directorySearch>>) {
+    navigate({ search: (prev) => ({ ...prev, ...patch, page: 1 }) });
+  }
+```
+
+Find the trade-count button label:
+
+```tsx
+            {search.trades.length ? `${search.trades.length} trade${search.trades.length > 1 ? "s" : ""}` : "Any trade"}
+```
+
+Replace it with:
+
+```tsx
+            {selectedTrades.length ? `${selectedTrades.length} trade${selectedTrades.length > 1 ? "s" : ""}` : "Any trade"}
+```
+
+Find the trade `CommandItem` mapping:
+
+```tsx
+                {trades.map((t) => {
+                  const checked = search.trades.includes(t.slug);
+                  return (
+                    <CommandItem
+                      key={t.id}
+                      value={t.name}
+                      onSelect={() =>
+                        updateSearch({
+                          trades: checked ? search.trades.filter((s) => s !== t.slug) : [...search.trades, t.slug],
+                        })
+                      }
+                    >
+                      <Check className={cn("mr-2 h-4 w-4", checked ? "opacity-100" : "opacity-0")} />
+                      {t.name}
+                    </CommandItem>
+                  );
+                })}
+```
+
+Replace it with:
+
+```tsx
+                {trades.map((t) => {
+                  const checked = selectedTrades.includes(t.slug);
+                  return (
+                    <CommandItem
+                      key={t.id}
+                      value={t.name}
+                      onSelect={() =>
+                        updateSearch({
+                          trades: (checked
+                            ? selectedTrades.filter((s) => s !== t.slug)
+                            : [...selectedTrades, t.slug]
+                          ).join(","),
+                        })
+                      }
+                    >
+                      <Check className={cn("mr-2 h-4 w-4", checked ? "opacity-100" : "opacity-0")} />
+                      {t.name}
+                    </CommandItem>
+                  );
+                })}
+```
+
+Find the selected-trade badges:
+
+```tsx
+      {search.trades.map((slug) => {
+        const t = trades.find((tr) => tr.slug === slug);
+        if (!t) return null;
+        return (
+          <Badge key={slug} variant="outline" className="gap-1">
+            {t.name}
+            <button onClick={() => updateSearch({ trades: search.trades.filter((s) => s !== slug) })}>×</button>
+          </Badge>
+        );
+      })}
+```
+
+Replace it with:
+
+```tsx
+      {selectedTrades.map((slug) => {
+        const t = trades.find((tr) => tr.slug === slug);
+        if (!t) return null;
+        return (
+          <Badge key={slug} variant="outline" className="gap-1">
+            {t.name}
+            <button onClick={() => updateSearch({ trades: selectedTrades.filter((s) => s !== slug).join(",") })}>×</button>
+          </Badge>
+        );
+      })}
+```
+
+- [ ] **Step 3: Update `useDirectorySearch` to derive the array locally**
+
+Find this in `useDirectorySearch`'s `queryFn`:
+
+```tsx
+      const cityId = search.city ? cities!.find((c) => c.slug === search.city)?.id ?? null : null;
+      const tradeIds = search.trades
+        .map((slug) => trades!.find((t) => t.slug === slug)?.id)
+        .filter((id): id is string => !!id);
+```
+
+Replace it with:
+
+```tsx
+      const cityId = search.city ? cities!.find((c) => c.slug === search.city)?.id ?? null : null;
+      const selectedTrades = search.trades ? search.trades.split(",") : [];
+      const tradeIds = selectedTrades
+        .map((slug) => trades!.find((t) => t.slug === slug)?.id)
+        .filter((id): id is string => !!id);
+```
+
+- [ ] **Step 4: Run the dev server and verify in the browser**
+
+Run: `bun run dev`. Navigate to `/contractors`, select two trades, and confirm the URL now reads `?trades=framing,roofing` (comma-separated, human-readable — not URL-encoded JSON). Confirm removing a trade (via the popover checkbox or the badge's × button) updates the URL correctly, and that refreshing the page with `?trades=framing,roofing` already in the URL restores both trades as selected in the filter bar. Confirm the results count still changes correctly when trades are selected (the RPC call still receives the right trade ids).
+
+- [ ] **Step 5: Type-check**
+
+Run: `bunx tsc --noEmit`
+Expected: no errors.
+
+- [ ] **Step 6: Commit**
+
+```bash
+git add src/routes/contractors.tsx
+git commit -m "Serialize trades filter as a comma-separated URL param, not JSON"
+```
+
+---
+
+### Task 8: Results grid, pagination, loading/empty/error states
 
 **Files:**
 - Modify: `src/routes/contractors.tsx`
@@ -1095,7 +1282,7 @@ git commit -m "Add directory results grid, pagination, loading/empty/error state
 
 ---
 
-### Task 8: Mobile filter sheet
+### Task 9: Mobile filter sheet
 
 **Files:**
 - Modify: `src/routes/contractors.tsx`
@@ -1155,7 +1342,7 @@ git commit -m "Add mobile filter sheet for directory page"
 
 ---
 
-### Task 9: `dashboard.tsx` — city input becomes a combobox against `cities`
+### Task 10: `dashboard.tsx` — city input becomes a combobox against `cities`
 
 **Files:**
 - Modify: `src/routes/_authenticated/dashboard.tsx:55-105` (form state + effect), `:126-148` (`handleSave` payload), `:260-261` (the city field)
@@ -1249,7 +1436,7 @@ git commit -m "Change dashboard city field to a combobox against the cities tabl
 
 ---
 
-### Task 10: `contractor.$slug.tsx` — resolve `city_id` to a display name
+### Task 11: `contractor.$slug.tsx` — resolve `city_id` to a display name
 
 **Files:**
 - Modify: `src/routes/contractor.$slug.tsx`
@@ -1317,7 +1504,7 @@ git commit -m "Resolve city_id to a display name on the public profile page"
 
 ---
 
-### Task 11: Full end-to-end verification and cleanup
+### Task 12: Full end-to-end verification and cleanup
 
 **Files:** none (verification only)
 
