@@ -1,5 +1,5 @@
 import { createFileRoute, notFound, Link } from "@tanstack/react-router";
-import { useSuspenseQuery, queryOptions } from "@tanstack/react-query";
+import { useSuspenseQuery, useQuery, queryOptions } from "@tanstack/react-query";
 import { BadgeCheck, Globe, MapPin, Instagram, Facebook, Linkedin, Lock } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Badge } from "@/components/ui/badge";
@@ -60,6 +60,15 @@ function ContractorPage() {
   const { slug } = Route.useParams();
   const { data: c } = useSuspenseQuery(contractorQuery(slug));
   const { user } = useAuth();
+  const { data: cities } = useQuery({
+    queryKey: ["cities"],
+    queryFn: async () => {
+      const { data, error } = await (supabase as any).from("cities").select("id, name");
+      if (error) throw error;
+      return data;
+    },
+  });
+  const cityName = cities?.find((city: any) => city.id === c.city_id)?.name;
   const trades = (c.contractor_trades ?? []).map((t: any) => t.trades).filter(Boolean);
 
   return (
@@ -88,8 +97,8 @@ function ContractorPage() {
               </div>
               {c.tagline && <p className="mt-2 text-lg text-background/80">{c.tagline}</p>}
               <div className="mt-3 flex flex-wrap items-center gap-4 text-sm text-background/70">
-                {(c.city || c.state) && (
-                  <span className="flex items-center gap-1"><MapPin className="h-4 w-4" />{[c.city, c.state].filter(Boolean).join(", ")}</span>
+                {(cityName || c.state) && (
+                  <span className="flex items-center gap-1"><MapPin className="h-4 w-4" />{[cityName, c.state].filter(Boolean).join(", ")}</span>
                 )}
                 {c.year_founded && <span>Since {c.year_founded}</span>}
                 {c.team_size && <span>{c.team_size} team</span>}
