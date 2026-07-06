@@ -12,10 +12,11 @@ Live status tracker. Update this as work lands — it's the single source of tru
 
 - [x] **Eject from Lovable** — native Google OAuth (`supabase.auth.signInWithOAuth`), removed `.lovable/` + `@lovable.dev/cloud-auth-js`, pointed at Atul's own Supabase project, standardized on bun. (2026-07-06)
 - [x] **Security fixes (the 3 critical holes)** — self-admin signup, self-granted verified/tier/featured, bulk PII read. Verified end-to-end via hostile-client API testing. (2026-07-06, `docs/specs/2026-07-06-eject-completion-and-security-fixes.md`)
+- [x] **Directory + search** — trade multi-select, normalized city filter, company-name search, featured-verified-first sort, numbered pagination. (2026-07-06, `docs/superpowers/plans/2026-07-06-directory-search.md`)
 
 ## In progress
 
-- [ ] **Directory + search** — in progress on `feature/contractor-directory-search`, Tasks 1-10 of 12 done (see `docs/superpowers/plans/2026-07-06-directory-search.md`).
+_(none)_
 
 ## 🔴 Blocking bugs — fix next, before further feature work
 
@@ -23,7 +24,6 @@ Live status tracker. Update this as work lands — it's the single source of tru
 
 ## Todo — Week 1 (per V1-DECISIONS-AND-SCOPE.md)
 
-- [ ] Directory + search (California cities): filters by trade/city, verified-first ranking
 - [ ] Company profile polish (cover photo, cleanup)
 - [ ] Verification: doc upload (license + responsible-person ID) → AI first-pass check → admin panel → Verified badge
 
@@ -40,6 +40,7 @@ Live status tracker. Update this as work lands — it's the single source of tru
 - [x] Click through `dashboard.tsx`'s new RPC-based own-profile fetch in a real authenticated browser session — confirmed working (2026-07-06, during directory-search Task 10). The *save* path is broken though — see Blocking bugs above.
 - [ ] Configure Google OAuth provider (Client ID/secret) in the new Supabase project's Auth settings — email/password auth works now regardless
 - [ ] Clean up hostile-client test data (`hostile-a-*`/`hostile-b-*` users + profiles) on the new Supabase project
+- [ ] Clean up throwaway test contractor accounts/profiles created during directory-search Tasks 10 and 12 (`task10-city-combobox-test@…`, `task12-e2e-test@…`, plus their `contractor_profiles` rows and the `city-fk-test-*`/`plain-test-co-*` rows from Tasks 8–11) on the new Supabase project
 - [ ] Rotate the GitHub PAT embedded in the git remote URL
 - [ ] Shut down the old Lovable-provisioned Supabase project (`hmgcurjgghaaqncgzdgn`) once the new one is confirmed solid
 - [ ] Decide Resend setup for real production email (currently borrowing another client's Resend account for dev/testing only — see `docs/V1-DECISIONS-AND-SCOPE.md` Day-1 setup)
