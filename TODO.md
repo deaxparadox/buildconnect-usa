@@ -15,7 +15,11 @@ Live status tracker. Update this as work lands — it's the single source of tru
 
 ## In progress
 
-_(none)_
+- [ ] **Directory + search** — in progress on `feature/contractor-directory-search`, Tasks 1-10 of 12 done (see `docs/superpowers/plans/2026-07-06-directory-search.md`).
+
+## 🔴 Blocking bugs — fix next, before further feature work
+
+- [ ] **Dashboard "Save profile" is broken for every contractor** — `permission denied for table contractor_profiles`. Found 2026-07-06 during directory-search Task 10 (unrelated to that task's own change). Root cause: `dashboard.tsx`'s `.upsert(payload, { onConflict: "user_id" })` triggers Postgres's `INSERT ... ON CONFLICT DO UPDATE`, which requires `SELECT` privilege on every column in the `SET` clause — but the earlier PII security fix (`20260706130100_fix_authenticated_column_grant.sql`) correctly revoked `authenticated`'s `SELECT` on `phone`/`email`/`license_number`/`license_state`, and upsert's `SET` clause includes all of them. A plain `UPDATE` (no `ON CONFLICT`) doesn't have this requirement — likely fix is replacing `.upsert()` with an explicit insert-or-update branch (check `profile` existence, already fetched) rather than touching any grant/RLS. Needs a spec per the fix workflow before implementing (touches the same security surface as the earlier fix). Confirmed via real browser testing, not just theory.
 
 ## Todo — Week 1 (per V1-DECISIONS-AND-SCOPE.md)
 
@@ -33,7 +37,7 @@ _(none)_
 
 ## Carried-over items (small, not blocking)
 
-- [ ] Click through `dashboard.tsx`'s new RPC-based own-profile fetch in a real authenticated browser session (verified at the data layer only so far)
+- [x] Click through `dashboard.tsx`'s new RPC-based own-profile fetch in a real authenticated browser session — confirmed working (2026-07-06, during directory-search Task 10). The *save* path is broken though — see Blocking bugs above.
 - [ ] Configure Google OAuth provider (Client ID/secret) in the new Supabase project's Auth settings — email/password auth works now regardless
 - [ ] Clean up hostile-client test data (`hostile-a-*`/`hostile-b-*` users + profiles) on the new Supabase project
 - [ ] Rotate the GitHub PAT embedded in the git remote URL
