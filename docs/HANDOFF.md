@@ -1,0 +1,125 @@
+# BuildConnect USA — Build Handoff (START HERE)
+
+**You are picking up an approved, funded client build. Read this file first, then the docs it points to. Do not start coding until you've read them.**
+
+- **This file** — orientation, current state, setup, conventions, review loop. For live task status (done/in progress/todo), see `TODO.md`, not this file.
+- **`TODO.md`** — live status tracker. Check this for what's actually done vs. next.
+- **`docs/V1-DECISIONS-AND-SCOPE.md`** — the LIVE PLAN. Confirmed client decisions + the exact 2-week V1 scope. This overrides the older plan docs.
+- **`docs/BUILDCONNECT-ANALYSIS.md`** — full codebase analysis, especially **§7 (security)** and §4/§5 (data model + what's built vs. stub). §6/§8/§9/§10 (roadmap/opportunities/open-questions) are superseded by `V1-DECISIONS-AND-SCOPE.md` and `TODO.md` — see the warnings inline.
+
+Background only (do not build from these — scope has since narrowed): `BUILDCONNECT-SPRINT-PLAN.md` (6wk), `BUILDCONNECT-SPRINT-PLAN-4-WEEK.md`, `FOR-MELVIN-plan-overview.md` (client-facing).
+
+---
+
+## Who's who / how we work
+
+- **Client:** Melvin Guzman (Mel's Builders). **Non-technical.** He tests the *deployed* app and gives feedback — he does not read code. Communicate with him in plain English.
+- **Builder:** you (this session, Sonnet). You do the implementation.
+- **Reviewer/analyst:** a separate Opus session. It reviews your work for correctness, security (especially RLS), and scope. **After each milestone, package your work for that review** (see "Review loop" at the bottom).
+- **Pace:** full-time (~50 hrs/wk). Target **2-week Version 1, then iterate on feedback.** No scope changes mid-V1 — new ideas go on the iteration list, not into V1.
+
+---
+
+## What this project is (one paragraph)
+
+BuildConnect USA is a **verified professional network for construction** (LinkedIn + Houzz + Yelp for the trades). Pros build company profiles, get a verified trust badge (license/insurance reviewed), find each other in a directory, message each other, and pay a **membership for networking + access to other contractors**. Stack: **TanStack Start (React 19) + Vite + Supabase** (Postgres/Auth/Storage/Realtime) + **Edge Functions** for server-side (Stripe webhook, email). Built originally in Lovable; **ejected to our own Supabase + local dev** (done — see `TODO.md`).
+
+---
+
+## 🔑 Confirmed client decisions (do not re-litigate)
+
+1. **Off Lovable** → our own Supabase project + local dev. Melvin approved; he won't use the Lovable editor.
+2. **Launch LA/California first**, but build **national-capable** (never hard-code LA).
+3. **Monetization = paid membership for networking + access to other contractors. NO leads.** There is **no lead/RFQ marketplace** — do not build one. Paid tiers gate *access, messaging, and directory visibility*.
+4. **Verification** = the state-required contractor license documents **+ ID of the person responsible for the license**. Melvin wants **AI to do a first-pass check + his team to confirm ("both").** Build: AI reads/validates the docs (license #, name, expiry; cross-check vs. California data where feasible) → admin approves → badge.
+5. **Reviews** = only from people they've actually worked with (verified-connection; no anonymous reviews).
+6. **Stripe** = Melvin has an account; use his keys.
+
+Full detail + rationale: `docs/V1-DECISIONS-AND-SCOPE.md`.
+
+---
+
+## Current state of the code
+
+**Framework:** TanStack Start, file-based routes in `src/routes/`. `src/routes/README.md` documents the routing conventions — follow them (bare `$param`, `__root.tsx`, don't create Next.js-style folders).
+
+**Security model:** the browser talks to Supabase Postgres **directly**. There is no API server. **RLS policies + column grants ARE the security.** Every table you create ships with RLS, and every policy must be reasoned about adversarially (assume the client is hostile and calls the API directly, bypassing your UI).
+
+**Built & working (Phase 1):**
+- Landing page — `src/routes/index.tsx` (content is hardcoded).
+- Auth (email + Google) — `src/routes/auth.tsx`, guard in `src/routes/_authenticated/route.tsx`, `src/hooks/use-auth.ts`.
+- Contractor profile editor — `src/routes/_authenticated/dashboard.tsx` (logo upload, trades, license/insurance).
+- Public profile — `src/routes/contractor.$slug.tsx` (gates contact behind sign-in).
+
+**Stubs (placeholder pages only):** `contractors.tsx` (directory), `feed.tsx`, `referrals.tsx`, `pricing.tsx`.
+
+**Existing DB** (in `supabase/migrations/`, 8 files as of 2026-07-06): `profiles`, `user_roles` (+ `has_role()`), `trades` (45 seeded), `contractor_profiles`, `contractor_trades`, `contractor_profiles_public` (view). Storage buckets `logos` (public) and `verification-docs` (private) are now created via migration with real size/MIME enforcement, not by hand. The 3 security holes below are fixed — see `docs/specs/2026-07-06-eject-completion-and-security-fixes.md`.
+
+**Tables you'll create for V1:** `verification_documents`, `subscriptions`, `conversations` + `messages`, `reviews`, (optional) `projects` + `project_media`.
+
+---
+
+## 🟢 The 3 critical security holes — FIXED (2026-07-06)
+
+Were exploitable from the browser console. Original detail in `BUILDCONNECT-ANALYSIS.md §7` (also marked fixed there); what was actually done + how it was verified is in `docs/specs/2026-07-06-eject-completion-and-security-fixes.md`.
+
+1. **Anyone can self-register as `admin`** — fixed: `handle_new_user()` now whitelists non-privileged roles; anything else (including `admin`) maps to `contractor`.
+2. **Contractors can self-grant `verified` / `elite` / `featured`** — fixed: a trigger blocks any non-admin/non-service-role change to those 3 columns, on insert and update.
+3. **Any signed-up user can bulk-read every contractor's phone/email/license** — fixed: `authenticated` no longer has column-level SELECT on those fields at all; the owner reads their own via a dedicated function. No controlled reveal path for *other* users exists yet — that's messaging, still Week 2.
+
+---
+
+## Current status & next tasks
+
+**`TODO.md` is the live status tracker — check it for what's done, in progress, and next.** This file (HANDOFF.md) is for session-continuity context (who/what/why), not task status — don't maintain a second copy of it here.
+
+As of 2026-07-06: eject from Lovable and the 3 critical security fixes (both originally scoped for Week 1 days 1–2, detailed above and just below) are **done** — see `docs/specs/2026-07-06-eject-completion-and-security-fixes.md` for exactly what changed and how it was verified. Remaining work follows the Week 1 → Week 2 scope in `docs/V1-DECISIONS-AND-SCOPE.md` (directory + search, verification workflow, then Stripe/messaging/reviews) — see `TODO.md` for the current breakdown.
+
+For reference, what "eject" and "security fixes" meant (both complete now):
+- **Eject:** point `.env` at Atul's own Supabase project; run migrations there; recreate storage buckets. Replace the Lovable auth wrapper (`src/integrations/lovable/index.ts`, dep `@lovable.dev/cloud-auth-js`) with native `supabase.auth.signInWithOAuth`. Remove `.lovable/`. **After ejecting, the Lovable constraints in `AGENTS.md` no longer apply** — normal git workflow from here.
+- **Security fixes:** the 3 holes in `BUILDCONNECT-ANALYSIS.md §7`, applied as migrations and verified from a hostile client, not just the UI.
+
+---
+
+## How to run locally
+
+```
+bun install        # bun is the standard package manager here — no package-lock.json
+bun run dev         # vite dev — TanStack Start
+```
+Requires `.env` with `VITE_SUPABASE_URL` + `VITE_SUPABASE_PUBLISHABLE_KEY` (and non-VITE equivalents for SSR). Without a valid Supabase project the client throws on first query.
+
+Supabase CLI for migrations/functions: `supabase db push`, `supabase functions deploy`. Consider running Supabase locally (Docker) for offline dev.
+
+---
+
+## Working conventions
+
+- **Fix workflow:** follow the ADR? → Spec → Implement workflow in `CLAUDE.md` (Operating rules) — that is the single source of truth. On top of it: always **test the whole flow in the browser** end-to-end as the relevant role (signed-out / free / pro / elite / admin) before marking anything done — no "done" without a real run.
+- **RLS on every table**, reasoned adversarially. Never trust client input for `role`, `membership_tier`, `verification_status`, `featured` — that's the exact bug class above.
+- **Secrets** (Stripe secret key, Resend key, service-role key) live ONLY in Edge Functions / server env — never in client code or `VITE_` vars.
+- **National-capable, LA-focused.** No hard-coded "Los Angeles".
+- **No lead marketplace.** If a task starts looking like lead-matching, stop — that's out of scope.
+- Keep the app in a working, deployable state; deploy so Melvin can test.
+
+---
+
+## Review loop (how to hand work back to the analyst session)
+
+After each milestone (eject, security fixes, each feature), produce a short summary for the Opus review session containing:
+1. **What changed** — files + a one-line purpose each.
+2. **DB/RLS** — every new table and its policies, in plain terms ("who can read/write what, and why a hostile client can't do X").
+3. **How you tested it** — the exact flow you ran and as which role(s).
+4. **Anything you're unsure about** — especially security decisions.
+
+The reviewer will audit correctness, RLS/security, and scope creep, and feed fixes back. Treat a security finding as blocking.
+
+---
+
+## Pointers
+
+- Live task status: `TODO.md`
+- Live plan & decisions: `docs/V1-DECISIONS-AND-SCOPE.md`
+- Analysis & security detail: `docs/BUILDCONNECT-ANALYSIS.md`
+- Client-facing overview (what Melvin has): `docs/FOR-MELVIN-plan-overview.md`
+- Routing rules: `src/routes/README.md`

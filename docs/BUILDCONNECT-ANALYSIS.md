@@ -94,6 +94,8 @@ Storage buckets referenced in code: **`logos`** (public, used by dashboard) and 
 
 ## 6. What it will take to be a full working product
 
+> ⚠️ **Roadmap superseded — background only.** This phase plan predates Melvin's confirmed decisions in `V1-DECISIONS-AND-SCOPE.md` (2026-07-04), which is the live plan/priority order. Notably: **no lead/RFQ marketplace, ever** (see §8 item 1 and §9 item 7 below, both contradicted). The technical breakdown of individual features here is still useful reference; the phase grouping and sequencing is not.
+
 Grouped by the plan's phases, with the concrete engineering work each needs.
 
 ### Phase 2 — Directory + Project Showcase (the next real milestone)
@@ -151,6 +153,8 @@ The gate "sign in to see phone & email" is real for anonymous visitors, but the 
 
 ## 8. Product opportunities — what else to add (competitor lens)
 
+> ⚠️ **Item 1 below is superseded.** Melvin explicitly ruled out a lead/RFQ marketplace (`V1-DECISIONS-AND-SCOPE.md`) — monetization is membership for networking/access only. Items 2–9 aren't scope-committed but don't contradict the live plan; treat this section as an idea backlog, not a build order.
+
 Positioned against Angi / Thumbtack / Houzz / BuildZoom, here's where BuildConnect can differentiate and monetize:
 
 1. **Lead / RFQ marketplace (the real money).** A homeowner or GC posts a job → matched verified contractors get notified → they respond/quote. This is the Thumbtack/Angi monetization engine and a natural extension of the referral board. The "lead alerts in your service area" Elite feature already implies it — build it as a first-class flow.
@@ -167,6 +171,8 @@ Positioned against Angi / Thumbtack / Houzz / BuildZoom, here's where BuildConne
 
 ## 9. Recommended roadmap (prioritized)
 
+> ⚠️ **Superseded by `V1-DECISIONS-AND-SCOPE.md` and `TODO.md`.** Item 7 (lead/RFQ marketplace) is explicitly out of scope, permanently. For current priority order and live status, use `TODO.md`; item 1 here (security hardening) is the one part of this list that's actually been executed, and it's done — see `docs/specs/2026-07-06-eject-completion-and-security-fixes.md`.
+
 1. **Security hardening sprint (do first, ~1–2 days):** fix CRITICAL-1, CRITICAL-2, HIGH-3 above. Non-negotiable before any real signups — the trust badge and revenue model depend on it.
 2. **Phase 2 core:** directory search + filters (make the existing page real) → project posts + feed → gallery on profiles. This is what makes the app feel alive and is the biggest visible gap vs. the marketing.
 3. **SEO directory pages** `/contractors/$trade/$city` — growth engine, relatively cheap on this SSR stack.
@@ -179,6 +185,8 @@ Positioned against Angi / Thumbtack / Houzz / BuildZoom, here's where BuildConne
 ---
 
 ## 10. Open questions for Melvin
+
+> ⚠️ **Answered.** Melvin answered all of these on 2026-07-03; see `V1-DECISIONS-AND-SCOPE.md` for the confirmed decisions. Kept here as a historical record of what was asked.
 
 - **Launch market:** LA County / California first, then national? (Affects license-verification integration and SEO city list.)
 - **Who pays, and for what exactly?** Is the badge Pro-gated, or free-but-admin-verified? Are leads the paid product or the membership? This decides the entitlement model.
