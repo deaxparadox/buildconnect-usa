@@ -19,7 +19,7 @@ import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 
 const directorySearch = z.object({
-  trades: z.array(z.string()).catch([]),
+  trades: z.string().catch(""),
   city: z.string().optional(),
   q: z.string().catch(""),
   sort: z.enum(["relevant", "newest", "alphabetical"]).catch("relevant"),
@@ -113,6 +113,7 @@ function FilterBar({
   const [cityOpen, setCityOpen] = useState(false);
   const [tradeOpen, setTradeOpen] = useState(false);
   const selectedCity = cities.find((c) => c.slug === search.city);
+  const selectedTrades = search.trades ? search.trades.split(",") : [];
 
   function updateSearch(patch: Partial<z.infer<typeof directorySearch>>) {
     navigate({ search: (prev) => ({ ...prev, ...patch, page: 1 }) });
@@ -162,7 +163,7 @@ function FilterBar({
       <Popover open={tradeOpen} onOpenChange={setTradeOpen}>
         <PopoverTrigger asChild>
           <Button variant="outline" role="combobox" aria-expanded={tradeOpen} className="justify-between">
-            {search.trades.length ? `${search.trades.length} trade${search.trades.length > 1 ? "s" : ""}` : "Any trade"}
+            {selectedTrades.length ? `${selectedTrades.length} trade${selectedTrades.length > 1 ? "s" : ""}` : "Any trade"}
             <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
           </Button>
         </PopoverTrigger>
@@ -173,14 +174,17 @@ function FilterBar({
               <CommandEmpty>No trade found.</CommandEmpty>
               <CommandGroup>
                 {trades.map((t) => {
-                  const checked = search.trades.includes(t.slug);
+                  const checked = selectedTrades.includes(t.slug);
                   return (
                     <CommandItem
                       key={t.id}
                       value={t.name}
                       onSelect={() =>
                         updateSearch({
-                          trades: checked ? search.trades.filter((s) => s !== t.slug) : [...search.trades, t.slug],
+                          trades: (checked
+                            ? selectedTrades.filter((s) => s !== t.slug)
+                            : [...selectedTrades, t.slug]
+                          ).join(","),
                         })
                       }
                     >
@@ -205,13 +209,13 @@ function FilterBar({
         <option value="alphabetical">Alphabetical</option>
       </select>
 
-      {search.trades.map((slug) => {
+      {selectedTrades.map((slug) => {
         const t = trades.find((tr) => tr.slug === slug);
         if (!t) return null;
         return (
           <Badge key={slug} variant="outline" className="gap-1">
             {t.name}
-            <button onClick={() => updateSearch({ trades: search.trades.filter((s) => s !== slug) })}>×</button>
+            <button onClick={() => updateSearch({ trades: selectedTrades.filter((s) => s !== slug).join(",") })}>×</button>
           </Badge>
         );
       })}
@@ -229,7 +233,8 @@ function useDirectorySearch(
     enabled: !!cities && !!trades,
     queryFn: async () => {
       const cityId = search.city ? cities!.find((c) => c.slug === search.city)?.id ?? null : null;
-      const tradeIds = search.trades
+      const selectedTrades = search.trades ? search.trades.split(",") : [];
+      const tradeIds = selectedTrades
         .map((slug) => trades!.find((t) => t.slug === slug)?.id)
         .filter((id): id is string => !!id);
 
