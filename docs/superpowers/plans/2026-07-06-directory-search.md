@@ -199,10 +199,21 @@ git commit -m "Add cities reference table, seeded with 100 CA cities"
 ```sql
 alter table public.contractor_profiles add column city_id uuid references public.cities(id);
 create index idx_contractor_city_id on public.contractor_profiles(city_id);
+
+-- contractor_profiles_public selects `city`, so Postgres refuses to drop the
+-- column while the view still depends on it (2BP01). Drop the view here;
+-- Task 3 recreates it (with city_id, plus the grants) as its first order of
+-- business, so there's a brief window with no public view — acceptable
+-- within one migration transaction, not acceptable to leave split across
+-- separately-applied migrations.
+drop view if exists public.contractor_profiles_public;
+
 alter table public.contractor_profiles drop column city;
 ```
 
-(Dropping `city` automatically drops the old `idx_contractor_city` index and any column-scoped grants that named it — Postgres cascades both. No dependent view/grant is touched by this statement itself; that's Task 3, in a separate migration since Task 1/2/3 must be separately-verifiable.)
+(Dropping `city` automatically drops the old `idx_contractor_city` index and any column-scoped grants that named it — Postgres cascades both.)
+
+**Correction note (found during implementation):** the original version of this step didn't drop the view first and failed against the live database with `ERROR: cannot drop column city of table contractor_profiles because other objects depend on it (SQLSTATE 2BP01)` — `contractor_profiles_public` selects `city`. Supabase CLI runs a migration's statements as one implicit transaction, so the failed attempt rolled back cleanly (verified via `supabase migration list` afterward: `20260707100100` was not recorded as applied, and the `city` column was still present) — no partial state, safe to fix in place rather than needing a new migration. The corrected SQL above (with the `drop view` line added) is what actually shipped.
 
 - [ ] **Step 2: Ask the user to apply it**
 
