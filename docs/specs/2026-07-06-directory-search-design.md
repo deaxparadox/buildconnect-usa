@@ -1,6 +1,6 @@
 # Spec — Contractor directory + search (`src/routes/contractors.tsx`)
 
-**Branch:** `master` (base: `master`) — continuing the existing convention on this repo, no separate feature branch requested.
+**Branch:** `feature/contractor-directory-search` (base: `master`).
 **Date:** 2026-07-06
 **Refs:** `docs/V1-DECISIONS-AND-SCOPE.md` (Week 1: "Directory + search (California cities): filters by trade/city, verified-first ranking"), `docs/TODO.md`, `docs/BUILDCONNECT-ANALYSIS.md` §6 (Phase 2, background only).
 
