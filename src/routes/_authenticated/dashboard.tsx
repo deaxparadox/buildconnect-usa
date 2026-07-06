@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Loader2, LogOut, ExternalLink, Upload, BadgeCheck } from "lucide-react";
+import { Loader2, LogOut, ExternalLink, Upload, BadgeCheck, Check, ChevronsUpDown } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,6 +10,16 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from "@/components/ui/command";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({ meta: [{ title: "Pro Dashboard — BuildConnect USA" }] }),
@@ -52,6 +62,17 @@ function DashboardPage() {
     },
   });
 
+  const { data: cities } = useQuery({
+    queryKey: ["cities"],
+    queryFn: async () => {
+      // "cities" isn't in the generated types yet (schema not regenerated) — same
+      // cast pattern used for the RPC call and contractor_profiles_public elsewhere.
+      const { data, error } = await (supabase as any).from("cities").select("id, slug, name").order("sort_order");
+      if (error) throw error;
+      return data as { id: string; slug: string; name: string }[];
+    },
+  });
+
   const [form, setForm] = useState({
     company_name: "",
     tagline: "",
@@ -59,7 +80,7 @@ function DashboardPage() {
     website: "",
     phone: "",
     email: "",
-    city: "",
+    city_id: "" as string,
     state: "CA",
     license_number: "",
     license_state: "CA",
@@ -75,6 +96,7 @@ function DashboardPage() {
   const [selectedTrades, setSelectedTrades] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [cityOpen, setCityOpen] = useState(false);
 
   useEffect(() => {
     if (profile) {
@@ -85,7 +107,7 @@ function DashboardPage() {
         website: profile.website ?? "",
         phone: profile.phone ?? "",
         email: profile.email ?? user.email ?? "",
-        city: profile.city ?? "",
+        city_id: profile.city_id ?? "",
         state: profile.state ?? "CA",
         license_number: profile.license_number ?? "",
         license_state: profile.license_state ?? "CA",
@@ -136,7 +158,7 @@ function DashboardPage() {
         website: form.website || null,
         phone: form.phone || null,
         email: form.email || null,
-        city: form.city || null,
+        city_id: form.city_id || null,
         state: form.state,
         license_number: form.license_number || null,
         license_state: form.license_state || null,
@@ -153,7 +175,12 @@ function DashboardPage() {
       // .select("id") only — phone/email/license_number/license_state aren't
       // SELECT-granted to `authenticated`, and RETURNING enforces the same
       // column privileges as SELECT, so returning "*" here would fail.
-      const { data: saved, error } = await supabase
+      //
+      // `as any` on the client: generated types.ts is stale (pre-dates the
+      // Task 2 migration that dropped `city` and added `city_id`), same as
+      // the `cities` query above and the RPC call below — not a real `any`
+      // type-safety hole, just an ungenerated schema.
+      const { data: saved, error } = await (supabase as any)
         .from("contractor_profiles")
         .upsert(payload, { onConflict: "user_id" })
         .select("id")
@@ -258,7 +285,40 @@ function DashboardPage() {
             </div>
             <div>
               <Label>City</Label>
-              <Input value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} />
+              <Popover open={cityOpen} onOpenChange={setCityOpen}>
+                <PopoverTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    role="combobox"
+                    aria-expanded={cityOpen}
+                    className="w-full justify-between font-normal"
+                  >
+                    {cities?.find((c) => c.id === form.city_id)?.name ?? "Select a city"}
+                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-64 p-0">
+                  <Command>
+                    <CommandInput placeholder="Search city…" />
+                    <CommandList>
+                      <CommandEmpty>No city found.</CommandEmpty>
+                      <CommandGroup>
+                        {(cities ?? []).map((c) => (
+                          <CommandItem
+                            key={c.id}
+                            value={c.name}
+                            onSelect={() => { setForm({ ...form, city_id: c.id }); setCityOpen(false); }}
+                          >
+                            <Check className={cn("mr-2 h-4 w-4", form.city_id === c.id ? "opacity-100" : "opacity-0")} />
+                            {c.name}
+                          </CommandItem>
+                        ))}
+                      </CommandGroup>
+                    </CommandList>
+                  </Command>
+                </PopoverContent>
+              </Popover>
             </div>
             <div>
               <Label>State</Label>
