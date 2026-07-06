@@ -44,3 +44,4 @@ _(none)_
 - [ ] Rotate the GitHub PAT embedded in the git remote URL
 - [ ] Shut down the old Lovable-provisioned Supabase project (`hmgcurjgghaaqncgzdgn`) once the new one is confirmed solid
 - [ ] Decide Resend setup for real production email (currently borrowing another client's Resend account for dev/testing only — see `docs/V1-DECISIONS-AND-SCOPE.md` Day-1 setup)
+- [ ] Header (`src/routes/__root.tsx`) always shows signed-out nav ("Sign in" / "Join the Network") regardless of actual auth state — pre-existing since the first commit, found 2026-07-06 during directory-search Task 12's signed-in click-through, not caused by or in scope of this branch
