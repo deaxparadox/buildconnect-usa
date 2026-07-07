@@ -4,6 +4,7 @@
 
 - **This file** — orientation, current state, setup, conventions, review loop. For live task status (done/in progress/todo), see `TODO.md`, not this file.
 - **`TODO.md`** — live status tracker. Check this for what's actually done vs. next.
+- **`docs/FLOWS.md`** — every user flow in the product (implemented or not), organized for manual testing/QA. Update it in the same commit as any change that affects a flow's status.
 - **`docs/V1-DECISIONS-AND-SCOPE.md`** — the LIVE PLAN. Confirmed client decisions + the exact 2-week V1 scope. This overrides the older plan docs.
 - **`docs/BUILDCONNECT-ANALYSIS.md`** — full codebase analysis, especially **§7 (security)** and §4/§5 (data model + what's built vs. stub). §6/§8/§9/§10 (roadmap/opportunities/open-questions) are superseded by `V1-DECISIONS-AND-SCOPE.md` and `TODO.md` — see the warnings inline.
 
@@ -119,6 +120,7 @@ The reviewer will audit correctness, RLS/security, and scope creep, and feed fix
 ## Pointers
 
 - Live task status: `TODO.md`
+- Flow-by-flow catalog (implemented + unimplemented, testing checklist): `docs/FLOWS.md`
 - Live plan & decisions: `docs/V1-DECISIONS-AND-SCOPE.md`
 - Analysis & security detail: `docs/BUILDCONNECT-ANALYSIS.md`
 - Client-facing overview (what Melvin has): `docs/FOR-MELVIN-plan-overview.md`

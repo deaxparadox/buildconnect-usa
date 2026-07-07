@@ -5,6 +5,7 @@ Live status tracker. Update this as work lands — it's the single source of tru
 - For *why* something is scoped the way it is, see `docs/V1-DECISIONS-AND-SCOPE.md` (the live plan).
 - For session-continuity context (who/what/roles), see `docs/HANDOFF.md`.
 - For implementation detail on completed work, see `docs/specs/`.
+- For the full flow-by-flow catalog (every user journey, implemented or not, and what to click through to verify it), see `docs/FLOWS.md`.
 
 ---
 

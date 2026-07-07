@@ -1,0 +1,135 @@
+# BuildConnect USA — Flow Catalog
+
+Every user-facing flow in the product, one place: what exists, what doesn't, and what to click through to verify it. This is the master checklist for manual testing (this project has no automated test suite — browser click-through per role is the actual QA method) and the map of what's actually built vs. still ahead.
+
+- For **task-level status** (what's in progress right now), see `TODO.md`.
+- For **why** something is scoped the way it is, see `docs/V1-DECISIONS-AND-SCOPE.md`.
+- For **implementation detail**, see `docs/specs/`.
+
+Keep this updated as flows land or change — when a flow moves from ❌/🚧 to ✅, update its entry here.
+
+## Status legend
+
+| Symbol | Meaning |
+|---|---|
+| ✅ | Implemented and verified (browser click-through or direct API testing) |
+| ⚠️ | Implemented, but not yet verified end-to-end, or verified with a caveat |
+| 🚧 | Partially implemented (some pieces exist, key pieces missing) |
+| ❌ | Not implemented (stub page or nothing at all) |
+
+---
+
+## 1. Auth & Account
+
+| Flow | Status | Where | Notes |
+|---|---|---|---|
+| Sign up (email + password) | ✅ | `src/routes/auth.tsx` | Role is whitelisted server-side (`handle_new_user()`) — a signup can't grant itself `admin` regardless of what the client sends. Verified via hostile-client scripting. |
+| Sign in (email + password) | ✅ | `src/routes/auth.tsx` | |
+| Sign in with Google | ⚠️ | `src/routes/auth.tsx` | Code path is real (`supabase.auth.signInWithOAuth`), but **blocked**: Google OAuth provider (Client ID/secret) isn't configured in the Supabase project's Auth settings yet — see `TODO.md`. Untestable until that's done. |
+| Sign out | ✅ | `src/routes/__root.tsx` (header) | Fixed 2026-07-07 — header previously never checked auth state at all and always showed signed-out nav regardless of session. |
+| Auth guard on protected routes | ✅ | `src/routes/_authenticated/route.tsx` | Redirects signed-out users away from `/dashboard`. |
+| Header reflects real auth state | ✅ | `src/routes/__root.tsx` | Shows Dashboard/Sign out when signed in, Sign in/Join when not — both desktop and mobile nav. |
+| Email confirmation | ⚠️ | Supabase Auth settings | Currently **disabled** for this dev project (so signups get an immediate session) — confirm intended setting before real users sign up; re-enabling changes the signup flow (no immediate session, needs email click). |
+
+## 2. Contractor Profile (own — `/dashboard`)
+
+| Flow | Status | Where | Notes |
+|---|---|---|---|
+| Load own profile | ✅ | `dashboard.tsx` via `get_own_contractor_profile()` RPC | Handles both an existing profile and a brand-new user with no profile row (fixed 2026-07-07 — the RPC returns an all-null-fields row, not true `null`, for new users; the guard now checks `data?.id`). |
+| Edit company info (name, tagline, about, website, contact) | ✅ | `dashboard.tsx` | |
+| Select city (combobox) | ✅ | `dashboard.tsx` | Against the normalized `cities` table (Task 10 of the directory-search plan). |
+| Select trades (multi-select checkboxes) | ✅ | `dashboard.tsx` | |
+| Upload company logo | ✅ | `dashboard.tsx`, `logos` storage bucket | Fixed 2026-07-07 — `upsert:true` needs `SELECT` on `storage.objects`, which the bucket's RLS never granted the owner; added. |
+| Save profile (create or update) | ✅ | `dashboard.tsx` `handleSave` | Fixed 2026-07-07 — was `.upsert()`, which needs `SELECT` on every payload column including PII columns `authenticated` correctly lost access to; replaced with an explicit insert-or-update branch. Verified via direct script (both paths); **a real click of the Save button in the browser is still worth doing** to fully close this out. |
+| License/insurance fields | ✅ | `dashboard.tsx` | Stored (`license_number`, `license_state`, `insurance_verified`, `bonded`) — no verification pipeline consumes them yet, see §5. |
+| `verification_status` / `membership_tier` / `featured` are owner-immutable | ✅ | DB trigger (`protect_contractor_status_columns`) | Verified via hostile-client scripting — an owner cannot self-set these via direct API calls, on insert or update. |
+
+## 3. Public Contractor Profile (`/contractor/$slug`)
+
+| Flow | Status | Where | Notes |
+|---|---|---|---|
+| View public profile (signed out) | ✅ | `contractor.$slug.tsx` | Shows safe fields only (`contractor_profiles_public` view) — no phone/email/license. |
+| City name displays correctly | ✅ | `contractor.$slug.tsx` | Resolves `city_id` → name via the shared `useCities()` hook (fixed 2026-07-07 — three files previously had a React Query cache-key collision that could silently break this depending on navigation order). |
+| Verified badge / membership tier badge | ✅ | `contractor.$slug.tsx` | Displays correctly; nothing yet *drives* a contractor to `verified` except a manual DB update (see §5 — no admin UI exists). |
+| Trades list | ✅ | `contractor.$slug.tsx` | |
+| Contact reveal (phone/email) | ❌ | `contractor.$slug.tsx` | Deliberately not implemented — raw contact columns aren't readable by anyone but the owner/admin (the PII security fix). Copy says "shared once you're connected — messaging is launching soon," which is honest: the controlled reveal path is Messaging (§7), not built yet. |
+| Project showcase on profile | ❌ | `contractor.$slug.tsx` | Placeholder text only ("launches in the next phase"). No `projects`/`project_media` tables exist. |
+
+## 4. Directory & Search (`/contractors`)
+
+| Flow | Status | Where | Notes |
+|---|---|---|---|
+| Browse all contractors | ✅ | `contractors.tsx` | Via `search_contractors` RPC. |
+| Filter by trade (multi-select) | ✅ | `contractors.tsx` | OR-matching across selected trades, no duplicate rows (uses `EXISTS`, not a join). |
+| Filter by city | ✅ | `contractors.tsx` | Against the normalized `cities` table, not free-text matching. |
+| Search by company name | ✅ | `contractors.tsx` | Case-insensitive substring match. No debounce yet — fires on every keystroke (tracked as a minor follow-up, not blocking). |
+| Sort (relevant / newest / alphabetical) | ✅ | `contractors.tsx` | "Relevant" and all other sorts still rank verified-then-featured first, by design. |
+| Numbered pagination | ✅ | `contractors.tsx` | Deterministic (uses the row's own `id` as a final tiebreaker so results don't shift between pages). Renders every page as a link — fine at current scale, would need windowing (first/prev/…/last) before real volume. |
+| Mobile filter sheet | ✅ | `contractors.tsx` | Same `FilterBar` reused in a bottom sheet under `md` breakpoint. |
+| URL is shareable/bookmarkable | ✅ | `contractors.tsx` | Filters live in the URL as human-readable, comma-separated params (e.g. `?trades=framing,roofing&city=los-angeles`), not JSON-encoded. |
+| Directory visibility gated by membership tier | ❌ | — | Explicitly Week 2 scope (Stripe memberships) — directory currently shows everyone regardless of tier. |
+| Featured/verified boost | ✅ | `search_contractors` RPC | `featured` is admin-only-settable (protected by the DB trigger); ranking logic verified via hostile-client scripting with a real differentiator test (verified-not-featured outranks featured-not-verified). |
+
+## 5. Verification (Week 1 remaining — not built)
+
+| Flow | Status | Where | Notes |
+|---|---|---|---|
+| License + responsible-person ID upload | ❌ | — | No `verification_documents` table, no upload UI. `verification-docs` storage bucket exists with correct owner-scoped RLS (from the eject/security work), but nothing uploads to it yet. |
+| AI first-pass document check | ❌ | — | Not started. |
+| Admin review panel | ❌ | — | No `/admin` route exists at all. Currently the *only* way to grant `admin` or approve a verification is a direct SQL statement — there is no in-app admin experience whatsoever. |
+| Verified badge assignment | 🚧 | DB only | The `verification_status` column, the badge UI, and the owner-immutability trigger all exist and work — but nothing in the app can legitimately *set* `verified` yet (no admin UI). Only path today is a manual SQL update by someone with DB access. |
+
+## 6. Membership & Payments (Week 2 — not built)
+
+| Flow | Status | Where | Notes |
+|---|---|---|---|
+| Stripe checkout (Free/Pro/Elite) | ❌ | `pricing.tsx` (stub) | `membership_tier` enum exists in the DB; no Stripe integration, no webhook, no checkout flow. |
+| Membership gates access/messaging/visibility | ❌ | — | Depends on Stripe integration above. |
+| `/pricing` page | ❌ | `pricing.tsx` | Placeholder stub (~26 lines), no real content or functionality. |
+
+## 7. Messaging (Week 2 — not built)
+
+| Flow | Status | Where | Notes |
+|---|---|---|---|
+| Realtime conversations | ❌ | — | No `conversations`/`messages` tables exist. |
+| Contact reveal via messaging | ❌ | — | This is the intended controlled path referenced by §3's "Contact reveal" and by the PII security fix's design — doesn't exist yet, so right now *no one* (not even connected contractors) can see another contractor's phone/email in-app. |
+
+## 8. Reviews (Week 2 — not built)
+
+| Flow | Status | Where | Notes |
+|---|---|---|---|
+| Submit a review (verified-connection only) | ❌ | — | No `reviews` table. Decision already locked: reviews only from people who've actually worked together (no anonymous reviews) — enforcement mechanism not designed yet. |
+| Display reviews on profile | ❌ | `contractor.$slug.tsx` | No UI section exists. |
+
+## 9. Portfolio / Project Feed (Week 2, optional — not built)
+
+| Flow | Status | Where | Notes |
+|---|---|---|---|
+| Upload project photos | ❌ | — | No `projects`/`project_media` tables, no upload UI. |
+| `/feed` page | ❌ | `feed.tsx` | Placeholder stub (~19 lines). |
+
+## 10. Referrals (parked — explicitly not in V1 scope)
+
+| Flow | Status | Where | Notes |
+|---|---|---|---|
+| Post/browse referrals | ❌ | `referrals.tsx` | Placeholder stub (~18 lines). Melvin didn't prioritize this — parked on the iteration list, not scheduled. **No lead/RFQ marketplace, ever** — this is not that; a future referral board would be pro-to-pro job-passing, not a paid-leads system, if it's ever built. |
+
+## 11. Admin (Week 1/2 — not built)
+
+| Flow | Status | Where | Notes |
+|---|---|---|---|
+| Admin login / access | 🚧 | — | The `admin` role and `has_role()` check work correctly at the DB/RLS level (verified via hostile-client scripting), but there's no admin UI to log into — an admin today can only act via direct SQL or raw API calls. |
+| Verification review/approval | ❌ | — | Depends on §5. |
+| Content moderation (reviews, profiles) | ❌ | — | Not designed yet. |
+
+---
+
+## How to use this for testing
+
+Per this project's convention (no automated test suite — `CLAUDE.md`), testing means clicking through as the relevant role. For each ✅ flow above, periodically re-verify as:
+- **Signed-out** visitor
+- **Free-tier** contractor
+- **Verified** contractor (once §5 exists)
+- **Admin** (once §11 exists) — for now, use the `search-rpc-test-admin@rahul-test-buildconnect.dev` test account (see `TODO.md` cleanup note — this is throwaway test data, not a real account)
+
+When a flow's status changes, update its row here in the same commit as the code change — this file should never be more than one commit behind reality.
