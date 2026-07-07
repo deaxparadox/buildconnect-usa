@@ -4,7 +4,7 @@
 
 **Goal:** Give an admin a way to review a contractor's uploaded verification documents and approve (→ `verified`) or reject (→ `rejected`, with a required reason) them — the first admin UI in the app. This is sub-project 3 of 3 in the verification workflow (upload → AI check → admin panel); it does not depend on sub-project 2 (AI check), which hasn't started.
 
-**Architecture:** A new role-gated route group (`src/routes/_admin/`) — the first route group in this app gated by more than "signed in," it also checks the `admin` role. Four `SECURITY DEFINER` RPCs do all the real work: `admin_approve_verification`/`admin_reject_verification` (writes, both already self-check `has_role` and re-verify every required document has a real uploaded file before allowing approval) and `admin_list_verification_queue`/`admin_get_verification_detail` (reads — required because `authenticated`'s column grant on `contractor_profiles` is an explicit allowlist that doesn't include `rejection_reason`/`license_number`/`license_state`, and RLS cannot widen a column grant). A companion RLS change blocks a contractor from editing their own `verification_documents` rows while `pending`, closing a gap found during sub-project 1's testing.
+**Architecture:** A new role-gated route group (`src/routes/admin/`) — the first route group in this app gated by more than "signed in," it also checks the `admin` role. Four `SECURITY DEFINER` RPCs do all the real work: `admin_approve_verification`/`admin_reject_verification` (writes, both already self-check `has_role` and re-verify every required document has a real uploaded file before allowing approval) and `admin_list_verification_queue`/`admin_get_verification_detail` (reads — required because `authenticated`'s column grant on `contractor_profiles` is an explicit allowlist that doesn't include `rejection_reason`/`license_number`/`license_state`, and RLS cannot widen a column grant). A companion RLS change blocks a contractor from editing their own `verification_documents` rows while `pending`, closing a gap found during sub-project 1's testing.
 
 **Tech Stack:** TanStack Start/Router (file-based routes), TanStack Query, Supabase (Postgres + PostgREST + Storage + RPC), shadcn/ui (`tabs`, `textarea`, `badge`, `button`, `card`), Tailwind v4.
 
@@ -18,7 +18,7 @@
 - Supabase migrations go in `supabase/migrations/` with a `YYYYMMDDHHMMSS_description.sql` filename; once applied via `supabase db push` a migration must never be edited — a mistake gets fixed with a new migration.
 - `supabase db push` needs the project's DB password, which must never be typed into the agent session — every migration task ends with "ask the user to run `supabase db push`," not running it directly.
 - New/changed Supabase schema won't be in `src/integrations/supabase/types.ts` until it's regenerated — follow the existing `(supabase as any)` cast pattern already used throughout this codebase for calls touching new schema.
-- Follow `src/routes/README.md`'s file-based routing conventions exactly (bare `$param`, folder-based nesting, `_admin` prefix creates a pathless layout route the same way `_authenticated` does).
+- Follow `src/routes/README.md`'s file-based routing conventions exactly (bare `$param`, folder-based nesting). **Do not name this route group `_admin`** — a leading underscore is TanStack Router's convention for a *pathless* layout that contributes no URL segment (that's why `_authenticated` correctly has no `/authenticated` prefix). The admin panel needs `admin` to be a real path segment, so the layout folder must be `src/routes/admin/` (no underscore) — `admin/route.tsx` still applies its `beforeLoad` guard to every child route exactly like a pathless layout would, it just also contributes `/admin` to the URL. (This was gotten wrong once already during this exact implementation — found only via real browser testing, not either task's code review — so it's called out explicitly here.)
 - `rejection_reason` is cleared (`null`) on approval — a contractor who was once rejected, fixed their documents, and got approved shouldn't have a stale rejection reason lingering on their profile.
 
 ---
@@ -317,13 +317,13 @@ git commit -m "Add admin_list_verification_queue and admin_get_verification_deta
 
 ---
 
-### Task 4: `_admin` route group — role-gated layout
+### Task 4: `admin` route group — role-gated layout
 
 **Files:**
-- Create: `src/routes/_admin/route.tsx`
+- Create: `src/routes/admin/route.tsx`
 
 **Interfaces:**
-- Produces: pathless layout route `/_admin` — any route nested under `src/routes/_admin/` (Tasks 5 and 6) inherits this guard automatically, the same way everything under `src/routes/_authenticated/` inherits that group's guard. Route context adds `user` (the `User` object from `supabase.auth.getUser()`), matching `_authenticated/route.tsx`'s existing shape.
+- Produces: layout route `/admin` — any route nested under `src/routes/admin/` (Tasks 5 and 6) inherits this guard automatically, the same way everything under `src/routes/_authenticated/` inherits that group's guard. Route context adds `user` (the `User` object from `supabase.auth.getUser()`), matching `_authenticated/route.tsx`'s existing shape.
 
 - [ ] **Step 1: Write the route**
 
@@ -331,7 +331,7 @@ git commit -m "Add admin_list_verification_queue and admin_get_verification_deta
 import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 
-export const Route = createFileRoute("/_admin")({
+export const Route = createFileRoute("/admin")({
   ssr: false,
   beforeLoad: async () => {
     const { data, error } = await supabase.auth.getUser();
@@ -358,8 +358,8 @@ Expected: no errors. (This route has no children yet, so it won't be reachable i
 - [ ] **Step 3: Commit**
 
 ```bash
-git add src/routes/_admin/route.tsx
-git commit -m "Add role-gated _admin route group layout"
+git add src/routes/admin/route.tsx
+git commit -m "Add role-gated admin route group layout"
 ```
 
 ---
@@ -367,7 +367,7 @@ git commit -m "Add role-gated _admin route group layout"
 ### Task 5: Admin verification queue (`/admin/verification`)
 
 **Files:**
-- Create: `src/routes/_admin/verification/index.tsx`
+- Create: `src/routes/admin/verification/index.tsx`
 
 **Interfaces:**
 - Consumes: `public.admin_list_verification_queue(status_filter)` RPC (Task 3), `public.cities` via the shared `useCities()` hook (`src/hooks/use-cities.ts`, existing).
@@ -385,7 +385,7 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { useCities } from "@/hooks/use-cities";
 
-export const Route = createFileRoute("/_admin/verification/")({
+export const Route = createFileRoute("/admin/verification/")({
   head: () => ({ meta: [{ title: "Verification Queue — Admin — BuildConnect USA" }] }),
   component: AdminVerificationQueue,
 });
@@ -492,7 +492,7 @@ With `bun run dev` running: sign in as the admin test account (`search-rpc-test-
 - [ ] **Step 4: Commit**
 
 ```bash
-git add src/routes/_admin/verification/index.tsx
+git add src/routes/admin/verification/index.tsx
 git commit -m "Add admin verification queue page"
 ```
 
@@ -501,7 +501,7 @@ git commit -m "Add admin verification queue page"
 ### Task 6: Admin review detail (`/admin/verification/$contractorId`)
 
 **Files:**
-- Create: `src/routes/_admin/verification/$contractorId.tsx`
+- Create: `src/routes/admin/verification/$contractorId.tsx`
 
 **Interfaces:**
 - Consumes: `public.admin_get_verification_detail(target_contractor_id)` RPC (Task 3), `public.admin_approve_verification(target_contractor_id)` / `public.admin_reject_verification(target_contractor_id, reason)` RPCs (Task 2), `public.verification_documents` (direct select — the existing `"Admin reads all verification documents"` policy from sub-project 1 already permits this, no column-grant restriction applies to this table), `supabase.storage.from("verification-docs").createSignedUrl()`.
@@ -520,7 +520,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 
-export const Route = createFileRoute("/_admin/verification/$contractorId")({
+export const Route = createFileRoute("/admin/verification/$contractorId")({
   head: () => ({ meta: [{ title: "Review Submission — Admin — BuildConnect USA" }] }),
   component: AdminVerificationDetail,
 });
@@ -757,7 +757,7 @@ With `bun run dev` running:
 - [ ] **Step 4: Commit**
 
 ```bash
-git add src/routes/_admin/verification/'$contractorId.tsx'
+git add src/routes/admin/verification/'$contractorId.tsx'
 git commit -m "Add admin verification review detail page with approve/reject actions"
 ```
 
