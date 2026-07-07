@@ -124,12 +124,37 @@ Keep this updated as flows land or change — when a flow moves from ❌/🚧 to
 
 ---
 
+## Roles & access levels
+
+There are three separate axes of "role" here, and it matters which one you mean — some don't actually restrict anything yet.
+
+### Database access level (Postgres/Supabase — this is what actually enforces security)
+
+| Level | Who | Restrictions |
+|---|---|---|
+| `anon` (signed out) | Anyone browsing without an account | Reads safe/public fields only (company name, city, trades, verified badge, etc.) via `contractor_profiles_public` + column grants. **Cannot** read phone/email/license/license_state. Cannot write anything. |
+| `authenticated` (any signed-in user) | Any logged-in account, regardless of professional category | Full read/write on **their own** `contractor_profiles` row, except the three protected columns below. Can read others' safe fields (directory browsing) but **not** their phone/email/license — revoked at the column-grant level, no exceptions. **Cannot** self-set `verification_status`, `membership_tier`, or `featured` — a DB trigger blocks it on both insert and update. |
+| `service_role` | Never exposed to the browser — server-only (Edge Functions, Stripe webhook when built) | Bypasses RLS entirely. Reserved for privileged server-side operations. |
+
+### App-level "professional category" (`user_roles.role`, one per account)
+
+`admin`, `contractor`, `general_contractor`, `architect_engineer`, `supplier`, `developer`, `designer`, `homeowner`
+
+- **Only `admin` currently changes access:** full read/write on every contractor's row, and the only role that can bypass the status-protection trigger to actually set `verified`/`membership_tier`/`featured`. Can **never** be self-granted at signup (`handle_new_user()` whitelists everything else, forcing unexpected values to `contractor`) — the only way to become admin today is a direct SQL grant, since no admin UI exists (§11).
+- **The other seven are currently just a descriptive label**, picked at signup. None of them restrict or unlock anything differently from one another right now — they're all "authenticated, non-admin" as far as the security model goes. They exist for future use (e.g. distinguishing homeowners from pros in some later feature) but aren't enforced anywhere yet.
+
+### Membership tier (`membership_tier` on each contractor's profile)
+
+`free`, `pro`, `elite` — a real column, shown as a badge, and boosts search ranking (§4). **Doesn't gate anything yet** — per the plan this should eventually control directory visibility/messaging/access (§6, Week 2), but today it's display-only.
+
+---
+
 ## How to use this for testing
 
-Per this project's convention (no automated test suite — `CLAUDE.md`), testing means clicking through as the relevant role. For each ✅ flow above, periodically re-verify as:
-- **Signed-out** visitor
-- **Free-tier** contractor
-- **Verified** contractor (once §5 exists)
-- **Admin** (once §11 exists) — for now, use the `search-rpc-test-admin@rahul-test-buildconnect.dev` test account (see `TODO.md` cleanup note — this is throwaway test data, not a real account)
+Per this project's convention (no automated test suite — `CLAUDE.md`), testing means clicking through at each access level from the Roles section above. For each ✅ flow above, periodically re-verify as:
+- **Signed-out** (`anon`)
+- **Signed-in, unverified, free tier** — the default state for any new signup today
+- **Signed-in, verified** (once §5's verification pipeline exists — until then, only reachable via a manual DB update)
+- **Admin** (once §11's admin UI exists) — for now, use the `search-rpc-test-admin@rahul-test-buildconnect.dev` test account (see `TODO.md` cleanup note — this is throwaway test data, not a real account)
 
 When a flow's status changes, update its row here in the same commit as the code change — this file should never be more than one commit behind reality.
