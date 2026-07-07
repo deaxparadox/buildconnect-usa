@@ -46,17 +46,18 @@ Full detail + rationale: `docs/V1-DECISIONS-AND-SCOPE.md`.
 
 **Security model:** the browser talks to Supabase Postgres **directly**. There is no API server. **RLS policies + column grants ARE the security.** Every table you create ships with RLS, and every policy must be reasoned about adversarially (assume the client is hostile and calls the API directly, bypassing your UI).
 
-**Built & working (Phase 1):**
+**Built & working (see `docs/FLOWS.md` for the full, per-flow breakdown — this is just a summary):**
 - Landing page — `src/routes/index.tsx` (content is hardcoded).
-- Auth (email + Google) — `src/routes/auth.tsx`, guard in `src/routes/_authenticated/route.tsx`, `src/hooks/use-auth.ts`.
-- Contractor profile editor — `src/routes/_authenticated/dashboard.tsx` (logo upload, trades, license/insurance).
-- Public profile — `src/routes/contractor.$slug.tsx` (gates contact behind sign-in).
+- Auth (email; Google is coded but blocked on OAuth provider config) — `src/routes/auth.tsx`, header now correctly reflects real auth state.
+- Contractor profile editor — `src/routes/_authenticated/dashboard.tsx` (logo upload, trades, city, license/insurance) — save/upload bugs from the earlier security fix are now fixed (2026-07-07).
+- Public profile — `src/routes/contractor.$slug.tsx` (gates contact behind sign-in; contact reveal itself waits on messaging).
+- **Directory + search** — `src/routes/contractors.tsx` (trade/city filters, name search, sort, pagination, mobile sheet) — shipped 2026-07-06/07, see `docs/superpowers/plans/2026-07-06-directory-search.md`.
 
-**Stubs (placeholder pages only):** `contractors.tsx` (directory), `feed.tsx`, `referrals.tsx`, `pricing.tsx`.
+**Stubs (placeholder pages only):** `feed.tsx`, `referrals.tsx`, `pricing.tsx`.
 
-**Existing DB** (in `supabase/migrations/`, 8 files as of 2026-07-06): `profiles`, `user_roles` (+ `has_role()`), `trades` (45 seeded), `contractor_profiles`, `contractor_trades`, `contractor_profiles_public` (view). Storage buckets `logos` (public) and `verification-docs` (private) are now created via migration with real size/MIME enforcement, not by hand. The 3 security holes below are fixed — see `docs/specs/2026-07-06-eject-completion-and-security-fixes.md`.
+**In progress:** Verification document upload — spec written (`docs/specs/2026-07-07-verification-documents.md`) on branch `feature/verification-documents`, **awaiting the user's review before implementation starts** (per the fix workflow — don't start coding until they've confirmed it). First of 3 sub-projects (upload → AI first-pass → admin panel); no admin UI exists anywhere in the app yet.
 
-**Tables you'll create for V1:** `verification_documents`, `subscriptions`, `conversations` + `messages`, `reviews`, (optional) `projects` + `project_media`.
+**Existing DB** (in `supabase/migrations/`, 17 files as of 2026-07-07): `profiles`, `user_roles` (+ `has_role()`), `trades` (45 seeded), `contractor_profiles`, `contractor_trades`, `contractor_profiles_public` (view), `cities` (100 CA cities seeded), `search_contractors` RPC. Storage buckets `logos` (public) and `verification-docs` (private) are created via migration with real size/MIME enforcement. The 3 original security holes are fixed — see `docs/specs/2026-07-06-eject-completion-and-security-fixes.md` — plus 4 more real bugs found via browser testing and fixed 2026-07-07 (see `docs/specs/2026-07-07-dashboard-and-header-bugfixes.md`).
 
 ---
 
@@ -74,7 +75,7 @@ Were exploitable from the browser console. Original detail in `BUILDCONNECT-ANAL
 
 **`TODO.md` is the live status tracker — check it for what's done, in progress, and next.** This file (HANDOFF.md) is for session-continuity context (who/what/why), not task status — don't maintain a second copy of it here.
 
-As of 2026-07-06: eject from Lovable and the 3 critical security fixes (both originally scoped for Week 1 days 1–2, detailed above and just below) are **done** — see `docs/specs/2026-07-06-eject-completion-and-security-fixes.md` for exactly what changed and how it was verified. Remaining work follows the Week 1 → Week 2 scope in `docs/V1-DECISIONS-AND-SCOPE.md` (directory + search, verification workflow, then Stripe/messaging/reviews) — see `TODO.md` for the current breakdown.
+As of 2026-07-07: eject, the 3 critical security fixes, and directory + search are all **done**. 4 more real bugs (found via live browser testing, not just theory) are also fixed — header auth state, a null-profile crash, logo upload, and dashboard save. **Verification document upload (sub-project 1 of 3: upload → AI check → admin panel) has an approved spec and is starting implementation** on branch `feature/verification-documents`. Remaining work follows the Week 1 → Week 2 scope in `docs/V1-DECISIONS-AND-SCOPE.md` — see `TODO.md` for the current breakdown.
 
 For reference, what "eject" and "security fixes" meant (both complete now):
 - **Eject:** point `.env` at Atul's own Supabase project; run migrations there; recreate storage buckets. Replace the Lovable auth wrapper (`src/integrations/lovable/index.ts`, dep `@lovable.dev/cloud-auth-js`) with native `supabase.auth.signInWithOAuth`. Remove `.lovable/`. **After ejecting, the Lovable constraints in `AGENTS.md` no longer apply** — normal git workflow from here.
