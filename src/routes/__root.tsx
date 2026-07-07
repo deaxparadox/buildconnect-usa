@@ -4,10 +4,12 @@ import {
   Link,
   createRootRouteWithContext,
   useRouter,
+  useNavigate,
   HeadContent,
   Scripts,
 } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Menu, X, HardHat } from "lucide-react";
 
 import appCss from "../styles.css?url";
@@ -130,12 +132,24 @@ function RootShell({ children }: { children: ReactNode }) {
 function SiteHeader() {
   const [open, setOpen] = useState(false);
   const { user } = useAuth();
+  const navigate = useNavigate();
+  const qc = useQueryClient();
   const links = [
     { to: "/contractors", label: "Directory" },
     { to: "/feed", label: "Project Feed" },
     { to: "/referrals", label: "Referrals" },
     { to: "/pricing", label: "Membership" },
   ] as const;
+
+  // Navigating away (not just calling signOut) forces the _authenticated
+  // route guard to re-run beforeLoad — without it, a protected route you're
+  // already mounted on keeps rendering its content after sign-out, since
+  // only the header's own useAuth() state reactively updates.
+  async function handleSignOut() {
+    await supabase.auth.signOut();
+    qc.clear();
+    navigate({ to: "/" });
+  }
 
   return (
     <header className="sticky top-0 z-50 border-b border-border bg-background/90 backdrop-blur">
@@ -173,7 +187,7 @@ function SiteHeader() {
                 Dashboard
               </Link>
               <button
-                onClick={() => supabase.auth.signOut()}
+                onClick={handleSignOut}
                 className="inline-flex items-center justify-center bg-gold px-4 py-2 text-sm font-semibold text-gold-foreground transition-transform hover:-translate-y-0.5"
               >
                 Sign out
@@ -231,7 +245,7 @@ function SiteHeader() {
                     Dashboard
                   </Link>
                   <button
-                    onClick={() => { supabase.auth.signOut(); setOpen(false); }}
+                    onClick={() => { handleSignOut(); setOpen(false); }}
                     className="flex-1 bg-gold px-4 py-2 text-center text-sm font-semibold text-gold-foreground"
                   >
                     Sign out
