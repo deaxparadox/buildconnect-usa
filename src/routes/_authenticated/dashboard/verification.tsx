@@ -32,9 +32,10 @@ const SLOTS: { docType: DocType; label: string; required: boolean; hint?: string
   { docType: "business_license", label: "Local business license", required: false },
 ];
 
-function docLabel(fileName: string) {
-  const parts = fileName.split("-");
-  return parts.slice(1).join("-") || fileName;
+function docLabel(filePath: string) {
+  const basename = filePath.split("/").pop() ?? filePath;
+  const dashIndex = basename.indexOf("-");
+  return dashIndex === -1 ? basename : basename.slice(dashIndex + 1);
 }
 
 function VerificationPage() {
