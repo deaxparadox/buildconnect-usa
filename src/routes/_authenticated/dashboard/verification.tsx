@@ -138,6 +138,26 @@ function VerificationPage() {
     );
   }
 
+  if (!profile) {
+    return (
+      <div className="container-app py-12 max-w-3xl">
+        <Link to="/dashboard" className="inline-flex items-center text-sm text-muted-foreground hover:text-foreground">
+          <ArrowLeft className="mr-1 h-4 w-4" /> Back to dashboard
+        </Link>
+        <h1 className="mt-4 font-display text-3xl font-bold uppercase">Verification</h1>
+        <p className="mt-4 text-muted-foreground">
+          You need to create your company profile before you can upload verification documents.
+        </p>
+        <Link
+          to="/dashboard"
+          className="mt-6 inline-flex items-center border border-border bg-background px-3 py-2 text-sm font-medium hover:bg-accent"
+        >
+          Go to dashboard
+        </Link>
+      </div>
+    );
+  }
+
   const requiredSlots = SLOTS.filter((s) => s.required && s.docType !== "workers_comp");
   const requiredComplete = requiredSlots.every((s) => activeByType.has(s.docType)) && hasWorkersComp;
   const canSubmit = requiredComplete && (profile?.verification_status === "unverified" || profile?.verification_status === "rejected");
