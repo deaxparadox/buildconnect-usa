@@ -15,10 +15,11 @@ Live status tracker. Update this as work lands — it's the single source of tru
 - [x] **Security fixes (the 3 critical holes)** — self-admin signup, self-granted verified/tier/featured, bulk PII read. Verified end-to-end via hostile-client API testing. (2026-07-06, `docs/specs/2026-07-06-eject-completion-and-security-fixes.md`)
 - [x] **Directory + search** — trade multi-select, normalized city filter, company-name search, featured-verified-first sort, numbered pagination. (2026-07-06, `docs/superpowers/plans/2026-07-06-directory-search.md`)
 - [x] **4 confirmed bugs from browser testing** — header never checked auth state (always showed signed-out nav), `get_own_contractor_profile()`'s all-null-row response crashed the trades query for brand-new users, logo upload failed (`upsert:true` needs `SELECT` on `storage.objects`, never granted), dashboard save failed (`.upsert()`'s `ON CONFLICT DO UPDATE` needs `SELECT` on PII columns, correctly revoked). All root-caused via direct reproduction and fixed without reopening the PII security fix. (2026-07-07, `docs/specs/2026-07-07-dashboard-and-header-bugfixes.md`)
+- [x] **Verification document upload** (sub-project 1 of 3: upload → AI first-pass → admin panel) — `verification_documents` table, `submit_for_verification()` RPC with a narrow owner-initiated `pending`-transition exception carved into the existing status-protection trigger, `dashboard.tsx` moved to `dashboard/index.tsx` with a new status card, and `dashboard/verification.tsx` (6 upload slots incl. the workers'-comp exemption path). On branch `feature/verification-documents`. (2026-07-07, `docs/specs/2026-07-07-verification-documents.md`, `docs/superpowers/plans/2026-07-07-verification-documents.md`). Built via subagent-driven-development; found and root-caused 2 real bugs along the way: a Postgres GUC-placeholder bug that broke ALL `contractor_profiles` writes on any pooled connection that had run the new RPC once (fixed same-day, new migration, never touched the applied one), and a filename-display bug in the upload page (fixed + re-verified). Also found and fixed an unrelated, pre-existing, app-wide bug while browser-testing: `<Toaster/>` was defined but never mounted, so every `toast.success()`/`toast.error()` call in the whole app was a silent no-op. Full hostile-client + real-browser E2E verification passed; sub-projects 2 (AI check) and 3 (admin panel) come next, each needing their own spec.
 
 ## In progress
 
-- [ ] **Verification document upload** (sub-project 1 of 3: upload → AI first-pass → admin panel) — spec written (`docs/specs/2026-07-07-verification-documents.md`) on branch `feature/verification-documents`, **awaiting user review before implementation starts**. Sub-projects 2 (AI check) and 3 (admin panel — the first admin UI in the app) come after, each with their own spec.
+_(none — see Todo below for what's next)_
 
 ## 🔴 Blocking bugs — fix next, before further feature work
 
@@ -26,6 +27,8 @@ _(none)_
 
 ## Todo — Week 1 (per V1-DECISIONS-AND-SCOPE.md)
 
+- [ ] **Verification sub-project 2: AI first-pass document check** — Edge Function reading uploaded docs, extracting license #/name/expiry, optional CA CSLB cross-check (unconfirmed feasibility, not a settled requirement). No spec written yet.
+- [ ] **Verification sub-project 3: admin review panel** — the first admin UI in the app (review queue, approve/reject, which is what actually sets `verification_status` to `verified`/`rejected`). No spec written yet.
 - [ ] Company profile polish (cover photo, cleanup)
 
 ## Todo — Week 2
@@ -42,6 +45,7 @@ _(none)_
 - [ ] Configure Google OAuth provider (Client ID/secret) in the new Supabase project's Auth settings — email/password auth works now regardless
 - [ ] Clean up hostile-client test data (`hostile-a-*`/`hostile-b-*` users + profiles) on the new Supabase project
 - [ ] Clean up throwaway test contractor accounts/profiles created during directory-search Tasks 10 and 12 (`task10-city-combobox-test@…`, `task12-e2e-test@…`, plus their `contractor_profiles` rows and the `city-fk-test-*`/`plain-test-co-*` rows from Tasks 8–11) on the new Supabase project
+- [ ] Clean up throwaway test accounts/profiles + `verification_documents` rows created while building/testing verification document upload (`task3-route-verify-*`, `task4-status-card-verify-*`, `task5-verification-e2e-*`, `toast-fix-verify-*`, `task6-final-regression-*` @rahul-test-buildconnect.dev) on the new Supabase project
 - [ ] Rotate the GitHub PAT embedded in the git remote URL
 - [ ] Shut down the old Lovable-provisioned Supabase project (`hmgcurjgghaaqncgzdgn`) once the new one is confirmed solid
 - [ ] Decide Resend setup for real production email (currently borrowing another client's Resend account for dev/testing only — see `docs/V1-DECISIONS-AND-SCOPE.md` Day-1 setup)

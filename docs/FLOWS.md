@@ -70,14 +70,14 @@ Keep this updated as flows land or change — when a flow moves from ❌/🚧 to
 | Directory visibility gated by membership tier | ❌ | — | Explicitly Week 2 scope (Stripe memberships) — directory currently shows everyone regardless of tier. |
 | Featured/verified boost | ✅ | `search_contractors` RPC | `featured` is admin-only-settable (protected by the DB trigger); ranking logic verified via hostile-client scripting with a real differentiator test (verified-not-featured outranks featured-not-verified). |
 
-## 5. Verification (Week 1 remaining — not built)
+## 5. Verification (sub-project 1 of 3 done; Week 1 remaining for 2 & 3)
 
 | Flow | Status | Where | Notes |
 |---|---|---|---|
-| License + responsible-person ID upload | ❌ | — | No `verification_documents` table, no upload UI. `verification-docs` storage bucket exists with correct owner-scoped RLS (from the eject/security work), but nothing uploads to it yet. |
-| AI first-pass document check | ❌ | — | Not started. |
-| Admin review panel | ❌ | — | No `/admin` route exists at all. Currently the *only* way to grant `admin` or approve a verification is a direct SQL statement — there is no in-app admin experience whatsoever. |
-| Verified badge assignment | 🚧 | DB only | The `verification_status` column, the badge UI, and the owner-immutability trigger all exist and work — but nothing in the app can legitimately *set* `verified` yet (no admin UI). Only path today is a manual SQL update by someone with DB access. |
+| License + responsible-person ID upload + submit for review | ✅ | `/dashboard/verification` | Contractor uploads 4 required docs (CSLB license, qualifying-person ID, contractor's bond, workers' comp — or a self-declared exemption) + 2 optional trust signals, then submits via `submit_for_verification()` RPC, which server-side-validates completeness and flips `verification_status` to `pending`. Replacing a document supersedes (not deletes) the old row. To test: sign up, save a company name on `/dashboard`, go to `/dashboard/verification`, upload each slot, submit. |
+| AI first-pass document check | ❌ | — | Sub-project 2 of 3, not started. No spec written yet. |
+| Admin review panel | ❌ | — | Sub-project 3 of 3, not started. No `/admin` route exists at all. Currently the *only* way to grant `admin` or approve a verification is a direct SQL statement — there is no in-app admin experience whatsoever. |
+| Verified badge assignment | 🚧 | DB only | The `verification_status` column, the badge UI, and the owner-immutability trigger all exist and work — but nothing in the app can legitimately set `verified` yet (no admin UI). Only path today is a manual SQL update by someone with DB access. The trigger now has one narrow additional exception (owner-initiated `unverified`/`rejected` → `pending` via the RPC above only) — every other transition, and every raw client UPDATE attempt, remains fully blocked for non-admins. |
 
 ## 6. Membership & Payments (Week 2 — not built)
 
