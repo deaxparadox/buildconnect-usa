@@ -17,7 +17,7 @@ import { Route as AuthRouteImport } from './routes/auth'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as ContractorSlugRouteImport } from './routes/contractor.$slug'
-import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
+import { Route as AuthenticatedDashboardIndexRouteImport } from './routes/_authenticated/dashboard/index'
 
 const ReferralsRoute = ReferralsRouteImport.update({
   id: '/referrals',
@@ -58,11 +58,12 @@ const ContractorSlugRoute = ContractorSlugRouteImport.update({
   path: '/contractor/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AuthenticatedDashboardRoute = AuthenticatedDashboardRouteImport.update({
-  id: '/dashboard',
-  path: '/dashboard',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
+const AuthenticatedDashboardIndexRoute =
+  AuthenticatedDashboardIndexRouteImport.update({
+    id: '/dashboard/',
+    path: '/dashboard/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -71,8 +72,8 @@ export interface FileRoutesByFullPath {
   '/feed': typeof FeedRoute
   '/pricing': typeof PricingRoute
   '/referrals': typeof ReferralsRoute
-  '/dashboard': typeof AuthenticatedDashboardRoute
   '/contractor/$slug': typeof ContractorSlugRoute
+  '/dashboard/': typeof AuthenticatedDashboardIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -81,8 +82,8 @@ export interface FileRoutesByTo {
   '/feed': typeof FeedRoute
   '/pricing': typeof PricingRoute
   '/referrals': typeof ReferralsRoute
-  '/dashboard': typeof AuthenticatedDashboardRoute
   '/contractor/$slug': typeof ContractorSlugRoute
+  '/dashboard': typeof AuthenticatedDashboardIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -93,8 +94,8 @@ export interface FileRoutesById {
   '/feed': typeof FeedRoute
   '/pricing': typeof PricingRoute
   '/referrals': typeof ReferralsRoute
-  '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/contractor/$slug': typeof ContractorSlugRoute
+  '/_authenticated/dashboard/': typeof AuthenticatedDashboardIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -105,8 +106,8 @@ export interface FileRouteTypes {
     | '/feed'
     | '/pricing'
     | '/referrals'
-    | '/dashboard'
     | '/contractor/$slug'
+    | '/dashboard/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -115,8 +116,8 @@ export interface FileRouteTypes {
     | '/feed'
     | '/pricing'
     | '/referrals'
-    | '/dashboard'
     | '/contractor/$slug'
+    | '/dashboard'
   id:
     | '__root__'
     | '/'
@@ -126,8 +127,8 @@ export interface FileRouteTypes {
     | '/feed'
     | '/pricing'
     | '/referrals'
-    | '/_authenticated/dashboard'
     | '/contractor/$slug'
+    | '/_authenticated/dashboard/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -199,22 +200,22 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ContractorSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/_authenticated/dashboard': {
-      id: '/_authenticated/dashboard'
+    '/_authenticated/dashboard/': {
+      id: '/_authenticated/dashboard/'
       path: '/dashboard'
-      fullPath: '/dashboard'
-      preLoaderRoute: typeof AuthenticatedDashboardRouteImport
+      fullPath: '/dashboard/'
+      preLoaderRoute: typeof AuthenticatedDashboardIndexRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
   }
 }
 
 interface AuthenticatedRouteRouteChildren {
-  AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
+  AuthenticatedDashboardIndexRoute: typeof AuthenticatedDashboardIndexRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
-  AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
+  AuthenticatedDashboardIndexRoute: AuthenticatedDashboardIndexRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =
