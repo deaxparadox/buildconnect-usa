@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Loader2, LogOut, ExternalLink, Upload, BadgeCheck, Check, ChevronsUpDown } from "lucide-react";
+import { Loader2, LogOut, ExternalLink, Upload, BadgeCheck, Check, ChevronsUpDown, ArrowRight } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -22,7 +22,7 @@ import {
 import { cn } from "@/lib/utils";
 import { useCities } from "@/hooks/use-cities";
 
-export const Route = createFileRoute("/_authenticated/dashboard")({
+export const Route = createFileRoute("/_authenticated/dashboard/")({
   head: () => ({ meta: [{ title: "Pro Dashboard — BuildConnect USA" }] }),
   component: DashboardPage,
 });
@@ -397,6 +397,24 @@ function DashboardPage() {
                 </span>
               </label>
             </div>
+          </div>
+
+          <div className="border border-border bg-card p-6">
+            <h2 className="font-display text-lg font-bold uppercase">Verification</h2>
+            <p className="mt-1 text-xs text-muted-foreground">
+              {profile?.verification_status === "verified"
+                ? "Your account is verified."
+                : profile?.verification_status === "pending"
+                  ? "Your documents are under review."
+                  : profile?.verification_status === "rejected"
+                    ? "Your last submission was rejected — resubmit with updated documents."
+                    : "Upload your license and insurance documents to get verified."}
+            </p>
+            <Button asChild variant="outline" className="mt-4 w-full">
+              <Link to={"/dashboard/verification" as any}>
+                Manage verification <ArrowRight className="ml-2 h-4 w-4" />
+              </Link>
+            </Button>
           </div>
 
           <div className="border border-border bg-card p-6">
