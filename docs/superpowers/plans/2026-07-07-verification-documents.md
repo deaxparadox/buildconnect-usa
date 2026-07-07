@@ -31,7 +31,7 @@
 **Interfaces:**
 - Produces: table `public.verification_documents(id uuid, contractor_id uuid FK→contractor_profiles.id, doc_type text, file_path text, uploaded_at timestamptz, superseded_at timestamptz nullable)`, RLS: owner full CRUD on own rows (via `contractor_profiles.user_id = auth.uid()`), admin SELECT-only on all rows. `storage.buckets.verification-docs.allowed_mime_types` widened to include `text/plain` (needed by Task 5's workers'-comp exemption declaration upload).
 
-- [ ] **Step 1: Write the migration**
+- [x] **Step 1: Write the migration**
 
 ```sql
 -- Sub-project 1 of verification (upload → AI check → admin panel).
@@ -67,11 +67,11 @@ on public.verification_documents for select
 using (public.has_role(auth.uid(), 'admin'));
 ```
 
-- [ ] **Step 2: Ask the user to run `supabase db push`**
+- [x] **Step 2: Ask the user to run `supabase db push`**
 
 Tell the user: "New migration ready at `supabase/migrations/20260707130000_verification_documents.sql`. Can you run `supabase db push`?" Wait for confirmation before continuing.
 
-- [ ] **Step 3: Script-verify RLS as a hostile client**
+- [x] **Step 3: Script-verify RLS as a hostile client**
 
 Write and run a throwaway Node script (using `@supabase/supabase-js` with the anon/publishable key from `.env`, never a service-role key) that:
 1. Signs up/in as test user A, creates a minimal `contractor_profiles` row for them if one doesn't exist, inserts a `verification_documents` row for their own `contractor_id` — expect success.
@@ -81,7 +81,7 @@ Write and run a throwaway Node script (using `@supabase/supabase-js` with the an
 
 Expected: all four checks pass as described above. Do not commit the throwaway script — delete it after the check passes (or leave it untracked in the scratchpad dir).
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 ```bash
 git add supabase/migrations/20260707130000_verification_documents.sql
@@ -99,7 +99,7 @@ git commit -m "Add verification_documents table and widen verification-docs buck
 - Consumes: `public.verification_documents` (Task 1), `public.contractor_profiles.verification_status` (existing enum `unverified|pending|verified|rejected`), `public.protect_contractor_status_columns()` (existing trigger function, being replaced in place by `create or replace`).
 - Produces: RPC `public.submit_for_verification() returns void`, callable by `authenticated` only. Raises a Postgres exception with a human-readable message naming every missing doc type if requirements aren't met; on success, transitions the caller's own `contractor_profiles.verification_status` from `unverified`/`rejected` to `pending`.
 
-- [ ] **Step 1: Write the migration**
+- [x] **Step 1: Write the migration**
 
 ```sql
 -- Refines the existing status-protection trigger (from
@@ -189,11 +189,11 @@ revoke execute on function public.submit_for_verification() from public, anon;
 grant execute on function public.submit_for_verification() to authenticated;
 ```
 
-- [ ] **Step 2: Ask the user to run `supabase db push`**
+- [x] **Step 2: Ask the user to run `supabase db push`**
 
 Tell the user: "Next migration ready: `20260707130100_submit_for_verification.sql`. Run `supabase db push` again?"
 
-- [ ] **Step 3: Script-verify the RPC and the trigger boundary as a hostile client**
+- [x] **Step 3: Script-verify the RPC and the trigger boundary as a hostile client**
 
 Write and run a throwaway Node script (anon/publishable key) covering:
 1. As a fresh test contractor with zero `verification_documents` rows, call `submit_for_verification()` — expect an exception naming all of `cslb_license`, `qualifying_person_id`, `contractor_bond`, and `workers_comp (or exemption)` as missing.
@@ -204,7 +204,7 @@ Write and run a throwaway Node script (anon/publishable key) covering:
 
 Expected: all five checks pass exactly as described. Delete the throwaway script after (or leave untracked in scratchpad).
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 ```bash
 git add supabase/migrations/20260707130100_submit_for_verification.sql
@@ -222,23 +222,23 @@ git commit -m "Add submit_for_verification RPC with narrow trigger exception for
 **Interfaces:**
 - Produces: same route (`/dashboard`), same component (`DashboardPage`), same route id (`Route` export) — pure relocation, zero behavior change. Frees up `src/routes/_authenticated/dashboard/` as a folder for Task 5's sibling route.
 
-- [ ] **Step 1: Move the file**
+- [x] **Step 1: Move the file**
 
 ```bash
 mkdir -p src/routes/_authenticated/dashboard
 git mv src/routes/_authenticated/dashboard.tsx src/routes/_authenticated/dashboard/index.tsx
 ```
 
-- [ ] **Step 2: Regenerate the route tree and typecheck**
+- [x] **Step 2: Regenerate the route tree and typecheck**
 
 Run: `bunx tsc --noEmit`
 Expected: no new errors. (`routeTree.gen.ts` regenerates automatically on next `bun run dev` / `vite build` — don't hand-edit it.)
 
-- [ ] **Step 3: Browser-verify the route still works**
+- [x] **Step 3: Browser-verify the route still works**
 
 Run `bun run dev`, sign in as an existing test contractor, navigate to `/dashboard` directly. Confirm the page renders identically to before the move (profile form, logo upload, save button all present and functional) and the URL is still `/dashboard` (not `/dashboard/index` or similar).
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 ```bash
 git add -A -- src/routes/_authenticated/dashboard.tsx src/routes/_authenticated/dashboard/index.tsx
@@ -256,7 +256,7 @@ git commit -m "Move dashboard.tsx to dashboard/index.tsx to make room for the ve
 - Consumes: `profile.verification_status` (already fetched by the existing `get_own_contractor_profile()` query at the top of `DashboardPage` — no new query needed).
 - Produces: a new card in the dashboard's `<aside>` linking to `/dashboard/verification` (the route Task 5 creates).
 
-- [ ] **Step 1: Add the card**
+- [x] **Step 1: Add the card**
 
 In `src/routes/_authenticated/dashboard/index.tsx`, add `ArrowRight` to the existing `lucide-react` import (alongside `Loader2, LogOut, ExternalLink, Upload, BadgeCheck, Check, ChevronsUpDown`), then add this card to the `<aside>` block, immediately after the closing `</div>` of the "Logo" card and before the "Trades" card:
 
@@ -282,16 +282,16 @@ In `src/routes/_authenticated/dashboard/index.tsx`, add `ArrowRight` to the exis
 
 (`Link` is already imported from `@tanstack/react-router` at the top of this file.)
 
-- [ ] **Step 2: Typecheck**
+- [x] **Step 2: Typecheck**
 
 Run: `bunx tsc --noEmit`
 Expected: no errors.
 
-- [ ] **Step 3: Browser-verify**
+- [x] **Step 3: Browser-verify**
 
 With `bun run dev` running, reload `/dashboard` as a signed-in test contractor. Confirm the new "Verification" card renders with the correct status message for that contractor's current `verification_status`, and that clicking "Manage verification" navigates to `/dashboard/verification` (a 404/blank page is expected until Task 5 lands — just confirm the link and route target are correct).
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 ```bash
 git add src/routes/_authenticated/dashboard/index.tsx
@@ -309,7 +309,7 @@ git commit -m "Add verification status card to dashboard"
 - Consumes: `public.verification_documents` (Task 1), `public.submit_for_verification()` RPC (Task 2), `get_own_contractor_profile()` (existing RPC, for `contractor_id` + current `verification_status`), storage bucket `verification-docs` (existing, path pattern `${user_id}/${doc_type}/${timestamp}-${filename}`).
 - Produces: route `/dashboard/verification`, no exports consumed by later tasks.
 
-- [ ] **Step 1: Write the route**
+- [x] **Step 1: Write the route**
 
 ```tsx
 import { useState } from "react";
@@ -535,12 +535,12 @@ function VerificationPage() {
 }
 ```
 
-- [ ] **Step 2: Typecheck**
+- [x] **Step 2: Typecheck**
 
 Run: `bunx tsc --noEmit`
 Expected: no errors. (`(supabase as any)` casts are deliberate here — same pattern as `dashboard/index.tsx` — since `verification_documents` and `submit_for_verification` aren't in the stale generated `types.ts`.)
 
-- [ ] **Step 3: Browser-verify end-to-end as a signed-in contractor**
+- [x] **Step 3: Browser-verify end-to-end as a signed-in contractor**
 
 With `bun run dev` running:
 1. Navigate to `/dashboard/verification` for a test contractor with zero documents. Confirm all 4 required slots show as incomplete and "Submit for review" is disabled.
@@ -550,7 +550,7 @@ With `bun run dev` running:
 5. Re-navigate to `/dashboard/verification` while status is "pending" — confirm "Submit for review" now reads "Under review" and is disabled (can't resubmit while pending).
 6. Upload a replacement file for `cslb_license` (a different file). Confirm the old row is superseded (not deleted) — verify via a quick read-only script query: `select doc_type, file_path, superseded_at from verification_documents where contractor_id = '<id>' order by uploaded_at` should show 2 rows for `cslb_license`, one with `superseded_at` set and one without.
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 ```bash
 git add src/routes/_authenticated/dashboard/verification.tsx
@@ -563,24 +563,24 @@ git commit -m "Add verification document upload page"
 
 **Files:** none (verification only)
 
-- [ ] **Step 1: Full typecheck**
+- [x] **Step 1: Full typecheck**
 
 Run: `bunx tsc --noEmit`
 Expected: zero errors.
 
-- [ ] **Step 2: Re-run the Task 2 Step 3 hostile-client regression check**
+- [x] **Step 2: Re-run the Task 2 Step 3 hostile-client regression check**
 
 Re-run check #4 from Task 2 (the direct client `UPDATE contractor_profiles SET verification_status = 'pending'` bypass attempt) one more time now that the frontend exists, to confirm nothing in the UI work reopened it. Expected: still blocked.
 
-- [ ] **Step 3: Browser walk-through as a brand-new contractor (not a pre-seeded test account)**
+- [x] **Step 3: Browser walk-through as a brand-new contractor (not a pre-seeded test account)**
 
 Sign up a fresh test account, fill in the minimum profile fields on `/dashboard` to create a `contractor_profiles` row, then go through the full verification flow from Task 5 Step 3 start to finish. This confirms the flow works for a genuinely new user, not just an account with pre-existing rows from earlier testing.
 
-- [ ] **Step 4: Update tracking docs**
+- [x] **Step 4: Update tracking docs**
 
 Update `TODO.md`: move "Verification document upload" from "In progress" to "Done" with today's date and a reference to this plan file and the spec. Update `docs/HANDOFF.md`'s "Current state of the code" and "Current status & next tasks" sections to reflect that sub-project 1 is complete and sub-project 2 (AI first-pass check) is next, with no spec written yet. Update `docs/FLOWS.md` §5 (Verification) to mark the upload/submit flow ✅ implemented, keeping the AI-check and admin-approval flows marked as not yet implemented.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add TODO.md docs/HANDOFF.md docs/FLOWS.md
