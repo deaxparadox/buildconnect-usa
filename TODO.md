@@ -28,7 +28,7 @@ _(none)_
 ## Todo — Week 1 (per V1-DECISIONS-AND-SCOPE.md)
 
 - [ ] **Verification sub-project 2: AI first-pass document check** — Edge Function reading uploaded docs, extracting license #/name/expiry, optional CA CSLB cross-check (unconfirmed feasibility, not a settled requirement). No spec written yet.
-- [ ] **Verification sub-project 3: admin review panel** — the first admin UI in the app (review queue, approve/reject, which is what actually sets `verification_status` to `verified`/`rejected`). No spec written yet.
+- [ ] **Verification sub-project 3: admin review panel** — the first admin UI in the app (review queue, approve/reject, which is what actually sets `verification_status` to `verified`/`rejected`). No spec written yet. **Hard requirement found during sub-project 1's final review:** the owner has legitimate full CRUD on their own `verification_documents` rows (correct per RLS), and `submit_for_verification()` only checks row *existence* per required `doc_type`, never that a real file was actually uploaded — a row with `file_path: ''` satisfies it. This is acceptable for sub-project 1 (it only reaches `pending`, never `verified`), but the admin panel MUST verify each `file_path` actually resolves to a real, readable object in the `verification-docs` storage bucket before approving — never trust row presence alone.
 - [ ] Company profile polish (cover photo, cleanup)
 
 ## Todo — Week 2
