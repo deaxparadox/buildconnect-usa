@@ -411,7 +411,7 @@ function DashboardPage() {
                     : "Upload your license and insurance documents to get verified."}
             </p>
             <Button asChild variant="outline" className="mt-4 w-full">
-              <Link to={"/dashboard/verification" as any}>
+              <Link to="/dashboard/verification">
                 Manage verification <ArrowRight className="ml-2 h-4 w-4" />
               </Link>
             </Button>

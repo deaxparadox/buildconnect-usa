@@ -18,6 +18,7 @@ import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as ContractorSlugRouteImport } from './routes/contractor.$slug'
 import { Route as AuthenticatedDashboardIndexRouteImport } from './routes/_authenticated/dashboard/index'
+import { Route as AuthenticatedDashboardVerificationRouteImport } from './routes/_authenticated/dashboard/verification'
 
 const ReferralsRoute = ReferralsRouteImport.update({
   id: '/referrals',
@@ -64,6 +65,12 @@ const AuthenticatedDashboardIndexRoute =
     path: '/dashboard/',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedDashboardVerificationRoute =
+  AuthenticatedDashboardVerificationRouteImport.update({
+    id: '/dashboard/verification',
+    path: '/dashboard/verification',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -73,6 +80,7 @@ export interface FileRoutesByFullPath {
   '/pricing': typeof PricingRoute
   '/referrals': typeof ReferralsRoute
   '/contractor/$slug': typeof ContractorSlugRoute
+  '/dashboard/verification': typeof AuthenticatedDashboardVerificationRoute
   '/dashboard/': typeof AuthenticatedDashboardIndexRoute
 }
 export interface FileRoutesByTo {
@@ -83,6 +91,7 @@ export interface FileRoutesByTo {
   '/pricing': typeof PricingRoute
   '/referrals': typeof ReferralsRoute
   '/contractor/$slug': typeof ContractorSlugRoute
+  '/dashboard/verification': typeof AuthenticatedDashboardVerificationRoute
   '/dashboard': typeof AuthenticatedDashboardIndexRoute
 }
 export interface FileRoutesById {
@@ -95,6 +104,7 @@ export interface FileRoutesById {
   '/pricing': typeof PricingRoute
   '/referrals': typeof ReferralsRoute
   '/contractor/$slug': typeof ContractorSlugRoute
+  '/_authenticated/dashboard/verification': typeof AuthenticatedDashboardVerificationRoute
   '/_authenticated/dashboard/': typeof AuthenticatedDashboardIndexRoute
 }
 export interface FileRouteTypes {
@@ -107,6 +117,7 @@ export interface FileRouteTypes {
     | '/pricing'
     | '/referrals'
     | '/contractor/$slug'
+    | '/dashboard/verification'
     | '/dashboard/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -117,6 +128,7 @@ export interface FileRouteTypes {
     | '/pricing'
     | '/referrals'
     | '/contractor/$slug'
+    | '/dashboard/verification'
     | '/dashboard'
   id:
     | '__root__'
@@ -128,6 +140,7 @@ export interface FileRouteTypes {
     | '/pricing'
     | '/referrals'
     | '/contractor/$slug'
+    | '/_authenticated/dashboard/verification'
     | '/_authenticated/dashboard/'
   fileRoutesById: FileRoutesById
 }
@@ -207,14 +220,24 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedDashboardIndexRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/dashboard/verification': {
+      id: '/_authenticated/dashboard/verification'
+      path: '/dashboard/verification'
+      fullPath: '/dashboard/verification'
+      preLoaderRoute: typeof AuthenticatedDashboardVerificationRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
   }
 }
 
 interface AuthenticatedRouteRouteChildren {
+  AuthenticatedDashboardVerificationRoute: typeof AuthenticatedDashboardVerificationRoute
   AuthenticatedDashboardIndexRoute: typeof AuthenticatedDashboardIndexRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
+  AuthenticatedDashboardVerificationRoute:
+    AuthenticatedDashboardVerificationRoute,
   AuthenticatedDashboardIndexRoute: AuthenticatedDashboardIndexRoute,
 }
 
