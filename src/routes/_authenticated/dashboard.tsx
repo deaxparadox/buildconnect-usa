@@ -20,6 +20,7 @@ import {
   CommandList,
 } from "@/components/ui/command";
 import { cn } from "@/lib/utils";
+import { useCities } from "@/hooks/use-cities";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({ meta: [{ title: "Pro Dashboard — BuildConnect USA" }] }),
@@ -62,16 +63,7 @@ function DashboardPage() {
     },
   });
 
-  const { data: cities } = useQuery({
-    queryKey: ["cities"],
-    queryFn: async () => {
-      // "cities" isn't in the generated types yet (schema not regenerated) — same
-      // cast pattern used for the RPC call and contractor_profiles_public elsewhere.
-      const { data, error } = await (supabase as any).from("cities").select("id, slug, name").order("sort_order");
-      if (error) throw error;
-      return data as { id: string; slug: string; name: string }[];
-    },
-  });
+  const { data: cities } = useCities();
 
   const [form, setForm] = useState({
     company_name: "",

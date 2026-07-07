@@ -28,6 +28,7 @@ import {
   PaginationPrevious,
 } from "@/components/ui/pagination";
 import { cn } from "@/lib/utils";
+import { useCities } from "@/hooks/use-cities";
 
 const directorySearch = z.object({
   trades: z.string().catch(""),
@@ -81,23 +82,6 @@ export type ContractorSearchRow = {
 };
 
 const PAGE_SIZE = 20;
-
-function useCities() {
-  return useQuery({
-    queryKey: ["cities"],
-    queryFn: async () => {
-      // "cities" isn't in the generated types yet (schema not regenerated) — same
-      // cast pattern used for the RPC call and contractor_profiles_public elsewhere.
-      const { data, error } = await (supabase as any)
-        .from("cities")
-        .select("id, slug, name")
-        .order("sort_order");
-      if (error) throw error;
-      return data as { id: string; slug: string; name: string }[];
-    },
-    staleTime: 60 * 60 * 1000,
-  });
-}
 
 function useTrades() {
   return useQuery({

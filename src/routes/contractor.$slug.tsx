@@ -1,10 +1,11 @@
 import { createFileRoute, notFound, Link } from "@tanstack/react-router";
-import { useSuspenseQuery, useQuery, queryOptions } from "@tanstack/react-query";
+import { useSuspenseQuery, queryOptions } from "@tanstack/react-query";
 import { BadgeCheck, Globe, MapPin, Instagram, Facebook, Linkedin, Lock } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/use-auth";
+import { useCities } from "@/hooks/use-cities";
 
 const contractorQuery = (slug: string) =>
   queryOptions({
@@ -60,15 +61,8 @@ function ContractorPage() {
   const { slug } = Route.useParams();
   const { data: c } = useSuspenseQuery(contractorQuery(slug));
   const { user } = useAuth();
-  const { data: cities } = useQuery({
-    queryKey: ["cities"],
-    queryFn: async () => {
-      const { data, error } = await (supabase as any).from("cities").select("id, name");
-      if (error) throw error;
-      return data;
-    },
-  });
-  const cityName = cities?.find((city: any) => city.id === c.city_id)?.name;
+  const { data: cities } = useCities();
+  const cityName = cities?.find((city) => city.id === c.city_id)?.name;
   const trades = (c.contractor_trades ?? []).map((t: any) => t.trades).filter(Boolean);
 
   return (
