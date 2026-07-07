@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { useCities } from "@/hooks/use-cities";
 
-export const Route = createFileRoute("/_admin/verification/")({
+export const Route = createFileRoute("/admin/verification/")({
   head: () => ({ meta: [{ title: "Verification Queue — Admin — BuildConnect USA" }] }),
   component: AdminVerificationQueue,
 });
