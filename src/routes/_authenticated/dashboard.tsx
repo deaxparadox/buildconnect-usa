@@ -44,7 +44,10 @@ function DashboardPage() {
       // owner's own carve-out to read their own contact fields.
       const { data, error } = await (supabase as any).rpc("get_own_contractor_profile");
       if (error) throw error;
-      if (!data) return null;
+      // A brand-new user with no profile row yet gets an object with every
+      // field null (not JSON null) back from this non-SETOF function — check
+      // `data?.id`, not just truthiness of `data` itself.
+      if (!data?.id) return null;
       const { data: trades, error: tradesError } = await supabase
         .from("contractor_trades")
         .select("trade_id")
@@ -172,11 +175,27 @@ function DashboardPage() {
       // Task 2 migration that dropped `city` and added `city_id`), same as
       // the `cities` query above and the RPC call below — not a real `any`
       // type-safety hole, just an ungenerated schema.
-      const { data: saved, error } = await (supabase as any)
-        .from("contractor_profiles")
-        .upsert(payload, { onConflict: "user_id" })
-        .select("id")
-        .single();
+      //
+      // Explicit insert-or-update, not .upsert(): Postgres's `ON CONFLICT DO
+      // UPDATE` (what upsert compiles to) needs SELECT privilege on every
+      // column in the payload to detect the conflict — including
+      // phone/email/license_number/license_state, which `authenticated`
+      // correctly lost SELECT on in the PII security fix. A plain UPDATE
+      // doesn't need that (no conflict to detect; we already know from
+      // `profile` whether the row exists), so this avoids re-granting
+      // SELECT on PII, which would reopen that hole.
+      const { data: saved, error } = profile
+        ? await (supabase as any)
+            .from("contractor_profiles")
+            .update(payload)
+            .eq("user_id", user.id)
+            .select("id")
+            .single()
+        : await (supabase as any)
+            .from("contractor_profiles")
+            .insert(payload)
+            .select("id")
+            .single();
       if (error) throw error;
 
       // sync trades

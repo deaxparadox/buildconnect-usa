@@ -12,6 +12,8 @@ import { Menu, X, HardHat } from "lucide-react";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
+import { useAuth } from "@/hooks/use-auth";
+import { supabase } from "@/integrations/supabase/client";
 
 function NotFoundComponent() {
   return (
@@ -126,6 +128,7 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function SiteHeader() {
   const [open, setOpen] = useState(false);
+  const { user } = useAuth();
   const links = [
     { to: "/contractors", label: "Directory" },
     { to: "/feed", label: "Project Feed" },
@@ -160,19 +163,38 @@ function SiteHeader() {
         </nav>
 
         <div className="hidden items-center gap-3 md:flex">
-          <Link
-            to="/auth"
-            className="text-sm font-medium text-foreground/80 hover:text-foreground"
-          >
-            Sign in
-          </Link>
-          <Link
-            to="/auth"
-            search={{ mode: "signup" }}
-            className="inline-flex items-center justify-center bg-gold px-4 py-2 text-sm font-semibold text-gold-foreground transition-transform hover:-translate-y-0.5"
-          >
-            Join the Network
-          </Link>
+          {user ? (
+            <>
+              <Link
+                to="/dashboard"
+                className="text-sm font-medium text-foreground/80 hover:text-foreground"
+              >
+                Dashboard
+              </Link>
+              <button
+                onClick={() => supabase.auth.signOut()}
+                className="inline-flex items-center justify-center bg-gold px-4 py-2 text-sm font-semibold text-gold-foreground transition-transform hover:-translate-y-0.5"
+              >
+                Sign out
+              </button>
+            </>
+          ) : (
+            <>
+              <Link
+                to="/auth"
+                className="text-sm font-medium text-foreground/80 hover:text-foreground"
+              >
+                Sign in
+              </Link>
+              <Link
+                to="/auth"
+                search={{ mode: "signup" }}
+                className="inline-flex items-center justify-center bg-gold px-4 py-2 text-sm font-semibold text-gold-foreground transition-transform hover:-translate-y-0.5"
+              >
+                Join the Network
+              </Link>
+            </>
+          )}
         </div>
 
         <button
@@ -198,21 +220,41 @@ function SiteHeader() {
               </Link>
             ))}
             <div className="mt-2 flex gap-2 border-t border-border pt-3">
-              <Link
-                to="/auth"
-                onClick={() => setOpen(false)}
-                className="flex-1 border border-border px-4 py-2 text-center text-sm font-medium"
-              >
-                Sign in
-              </Link>
-              <Link
-                to="/auth"
-                search={{ mode: "signup" }}
-                onClick={() => setOpen(false)}
-                className="flex-1 bg-gold px-4 py-2 text-center text-sm font-semibold text-gold-foreground"
-              >
-                Join
-              </Link>
+              {user ? (
+                <>
+                  <Link
+                    to="/dashboard"
+                    onClick={() => setOpen(false)}
+                    className="flex-1 border border-border px-4 py-2 text-center text-sm font-medium"
+                  >
+                    Dashboard
+                  </Link>
+                  <button
+                    onClick={() => { supabase.auth.signOut(); setOpen(false); }}
+                    className="flex-1 bg-gold px-4 py-2 text-center text-sm font-semibold text-gold-foreground"
+                  >
+                    Sign out
+                  </button>
+                </>
+              ) : (
+                <>
+                  <Link
+                    to="/auth"
+                    onClick={() => setOpen(false)}
+                    className="flex-1 border border-border px-4 py-2 text-center text-sm font-medium"
+                  >
+                    Sign in
+                  </Link>
+                  <Link
+                    to="/auth"
+                    search={{ mode: "signup" }}
+                    onClick={() => setOpen(false)}
+                    className="flex-1 bg-gold px-4 py-2 text-center text-sm font-semibold text-gold-foreground"
+                  >
+                    Join
+                  </Link>
+                </>
+              )}
             </div>
           </div>
         </div>
