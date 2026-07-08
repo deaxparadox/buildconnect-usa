@@ -43,19 +43,19 @@ Status key: ✅ PASS · ❌ FAIL · ⏳ pending execution
 
 | # | Test | Status | Evidence |
 |---|---|---|---|
-| D.1 | Approve a fully-complete pending contractor → `verified`, redirected to queue, removed from Pending, appears in History | ⏳ | |
-| D.2 | Attempt to approve the same contractor again immediately (simulate double-click / stale page) → clean error, no double-processing | ⏳ | |
-| D.3 | A previously-rejected contractor who fixed docs and got re-approved → `rejection_reason` is cleared (not shown as stale leftover anywhere) | ⏳ | |
+| D.1 | Approve a fully-complete pending contractor → `verified`, redirected to queue, removed from Pending, appears in History | ✅ | |
+| D.2 | Attempt to approve the same contractor again immediately (simulate double-click / stale page) → clean error, no double-processing | ✅ | UI hides the action after approval; direct RPC re-call independently rejected with "contractor is not currently pending review" — defense-in-depth confirmed at both layers. |
+| D.3 | A previously-rejected contractor who fixed docs and got re-approved → `rejection_reason` is cleared (not shown as stale leftover anywhere) | ✅ | Confirmed via `admin_get_verification_detail`: `rejection_reason: null` in the DB, no lingering text anywhere in the UI. |
 
 ## E. Admin reject — happy path + edge cases
 
 | # | Test | Status | Evidence |
 |---|---|---|---|
-| E.1 | Reject with empty textarea → Confirm button genuinely disabled (not just visually) | ⏳ | |
-| E.2 | Reject with whitespace-only reason (spaces only) → blocked | ⏳ | |
-| E.3 | Reject with a real reason → `rejected`, redirected, reason visible in History | ⏳ | |
-| E.4 | Rejected contractor sees the exact reason text on their own `/dashboard/verification` | ⏳ | |
-| E.5 | Rejected contractor can re-edit/re-upload documents (no longer blocked now that status left `pending`) and resubmit successfully | ⏳ | |
+| E.1 | Reject with empty textarea → Confirm button genuinely disabled (not just visually) | ✅ | DOM-checked `disabled` attribute + Playwright click timeout confirming non-interactive. |
+| E.2 | Reject with whitespace-only reason (spaces only) → blocked | ✅ | Confirmed treated as empty. |
+| E.3 | Reject with a real reason → `rejected`, redirected, reason visible in History | ✅ | Exact text match. |
+| E.4 | Rejected contractor sees the exact reason text on their own `/dashboard/verification` | ✅ | Exact text match. |
+| E.5 | Rejected contractor can re-edit/re-upload documents (no longer blocked now that status left `pending`) and resubmit successfully | ✅ | Replace + resubmit both succeeded, status returned to `pending`. Minor cosmetic note: replaced filename display stayed stale until a page reload (React Query cache staleness on the upload mutation, not a data-integrity issue — underlying storage/DB state was correct). Tracked in `TODO.md`. |
 
 ## F. Full verified lifecycle — the real end-to-end flow, never testable before this branch
 
