@@ -45,11 +45,8 @@ function QueueTable({ rows, cities, emptyMessage }: { rows: QueueRow[]; cities: 
       {rows.map((row) => (
         <Link
           key={row.id}
-          // `as any`: the `/admin/verification/$contractorId` route doesn't exist yet
-          // (Task 6). Drop these casts once that route lands and the generated route
-          // tree knows about it — see sibling precedent in dashboard/index.tsx (commit 715a4c8).
-          to={"/admin/verification/$contractorId" as any}
-          params={{ contractorId: row.id } as any}
+          to="/admin/verification/$contractorId"
+          params={{ contractorId: row.id }}
           className="flex items-center justify-between gap-4 p-4 hover:bg-accent"
         >
           <div>

@@ -1,0 +1,225 @@
+import { useState } from "react";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { ArrowLeft, Loader2, CheckCircle2, ExternalLink } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Textarea } from "@/components/ui/textarea";
+
+export const Route = createFileRoute("/admin/verification/$contractorId")({
+  head: () => ({ meta: [{ title: "Review Submission — Admin — BuildConnect USA" }] }),
+  component: AdminVerificationDetail,
+});
+
+type DocType =
+  | "cslb_license"
+  | "qualifying_person_id"
+  | "contractor_bond"
+  | "workers_comp"
+  | "workers_comp_exemption"
+  | "general_liability"
+  | "business_license";
+
+const SLOT_LABELS: Record<DocType, string> = {
+  cslb_license: "CSLB contractor's license",
+  qualifying_person_id: "Qualifying person's government ID",
+  contractor_bond: "Contractor's bond certificate",
+  workers_comp: "Workers' compensation certificate",
+  workers_comp_exemption: "Workers' comp exemption declaration",
+  general_liability: "General liability certificate",
+  business_license: "Local business license",
+};
+
+function docLabel(filePath: string) {
+  const basename = filePath.split("/").pop() ?? filePath;
+  const dashIndex = basename.indexOf("-");
+  return dashIndex === -1 ? basename : basename.slice(dashIndex + 1);
+}
+
+function DocumentRow({ docType, filePath }: { docType: DocType; filePath: string }) {
+  const { data: signedUrl } = useQuery({
+    queryKey: ["signed_url", filePath],
+    queryFn: async () => {
+      const { data, error } = await supabase.storage.from("verification-docs").createSignedUrl(filePath, 300);
+      if (error) throw error;
+      return data.signedUrl;
+    },
+  });
+  const isImage = /\.(png|jpe?g)$/i.test(filePath);
+
+  return (
+    <div className="border border-border bg-card p-4">
+      <div className="flex items-center justify-between gap-4">
+        <p className="font-medium">{SLOT_LABELS[docType]}</p>
+        <CheckCircle2 className="h-5 w-5 text-green-600" />
+      </div>
+      <p className="mt-1 text-xs text-muted-foreground">{docLabel(filePath)}</p>
+      {signedUrl && isImage && (
+        <img src={signedUrl} alt={SLOT_LABELS[docType]} className="mt-3 max-h-64 border border-border object-contain" />
+      )}
+      {signedUrl && !isImage && (
+        <a href={signedUrl} target="_blank" rel="noreferrer" className="mt-3 inline-flex items-center text-sm text-foreground underline">
+          View document <ExternalLink className="ml-1 h-3 w-3" />
+        </a>
+      )}
+    </div>
+  );
+}
+
+function AdminVerificationDetail() {
+  const { contractorId } = Route.useParams();
+  const navigate = useNavigate();
+  const qc = useQueryClient();
+  const [rejecting, setRejecting] = useState(false);
+  const [reason, setReason] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+
+  const { data: detail, isLoading: loadingDetail } = useQuery({
+    queryKey: ["admin_verification_detail", contractorId],
+    queryFn: async () => {
+      const { data, error } = await (supabase as any).rpc("admin_get_verification_detail", {
+        target_contractor_id: contractorId,
+      });
+      if (error) throw error;
+      return data?.[0] as {
+        id: string;
+        company_name: string;
+        license_number: string | null;
+        license_state: string | null;
+        verification_status: "unverified" | "pending" | "verified" | "rejected";
+        rejection_reason: string | null;
+      } | undefined;
+    },
+  });
+
+  const { data: documents, isLoading: loadingDocs } = useQuery({
+    queryKey: ["admin_verification_documents", contractorId],
+    queryFn: async () => {
+      const { data, error } = await (supabase as any)
+        .from("verification_documents")
+        .select("doc_type, file_path")
+        .eq("contractor_id", contractorId)
+        .is("superseded_at", null);
+      if (error) throw error;
+      return data as { doc_type: DocType; file_path: string }[];
+    },
+  });
+
+  async function handleApprove() {
+    setSubmitting(true);
+    try {
+      const { error } = await (supabase as any).rpc("admin_approve_verification", { target_contractor_id: contractorId });
+      if (error) throw error;
+      toast.success("Approved");
+      qc.invalidateQueries({ queryKey: ["admin_verification_queue"] });
+      navigate({ to: "/admin/verification" });
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Approval failed");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleReject() {
+    setSubmitting(true);
+    try {
+      const { error } = await (supabase as any).rpc("admin_reject_verification", {
+        target_contractor_id: contractorId,
+        reason,
+      });
+      if (error) throw error;
+      toast.success("Rejected");
+      qc.invalidateQueries({ queryKey: ["admin_verification_queue"] });
+      navigate({ to: "/admin/verification" });
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Rejection failed");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  if (loadingDetail || loadingDocs) {
+    return (
+      <div className="container-app flex min-h-[60vh] items-center justify-center">
+        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+
+  if (!detail) {
+    return (
+      <div className="container-app py-12">
+        <p className="text-muted-foreground">Contractor not found.</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="container-app py-12 max-w-3xl">
+      <Link to="/admin/verification" className="inline-flex items-center text-sm text-muted-foreground hover:text-foreground">
+        <ArrowLeft className="mr-1 h-4 w-4" /> Back to queue
+      </Link>
+
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-4">
+        <h1 className="font-display text-3xl font-bold uppercase">{detail.company_name}</h1>
+        <Badge variant={detail.verification_status === "verified" ? "default" : "outline"} className="uppercase">
+          {detail.verification_status}
+        </Badge>
+      </div>
+
+      <div className="mt-4 border border-border bg-card p-4">
+        <p className="text-sm">
+          <span className="font-medium">Typed license number:</span> {detail.license_number ?? "—"} ({detail.license_state ?? "—"})
+        </p>
+        <p className="mt-1 text-xs text-muted-foreground">Cross-check this against the uploaded CSLB license below.</p>
+      </div>
+
+      {detail.rejection_reason && (
+        <p className="mt-4 text-sm text-destructive">Previous rejection reason: {detail.rejection_reason}</p>
+      )}
+
+      <div className="mt-6 space-y-4">
+        {(documents ?? []).length === 0 ? (
+          <p className="text-muted-foreground">No documents uploaded.</p>
+        ) : (
+          (documents ?? []).map((doc) => <DocumentRow key={doc.doc_type} docType={doc.doc_type} filePath={doc.file_path} />)
+        )}
+      </div>
+
+      {detail.verification_status === "pending" && (
+        <div className="mt-8 space-y-4">
+          {rejecting ? (
+            <div className="space-y-2">
+              <Textarea
+                placeholder="Reason for rejection (shown to the contractor)"
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+              />
+              <div className="flex gap-2">
+                <Button variant="destructive" disabled={!reason.trim() || submitting} onClick={handleReject}>
+                  {submitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                  Confirm rejection
+                </Button>
+                <Button variant="outline" onClick={() => setRejecting(false)}>
+                  Cancel
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <div className="flex gap-2">
+              <Button className="bg-gold text-gold-foreground hover:bg-gold/90" disabled={submitting} onClick={handleApprove}>
+                {submitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                Approve
+              </Button>
+              <Button variant="destructive" onClick={() => setRejecting(true)}>
+                Reject
+              </Button>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

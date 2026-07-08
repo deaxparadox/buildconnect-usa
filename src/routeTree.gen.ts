@@ -20,6 +20,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as ContractorSlugRouteImport } from './routes/contractor.$slug'
 import { Route as AdminVerificationIndexRouteImport } from './routes/admin/verification/index'
 import { Route as AuthenticatedDashboardIndexRouteImport } from './routes/_authenticated/dashboard/index'
+import { Route as AdminVerificationContractorIdRouteImport } from './routes/admin/verification/$contractorId'
 import { Route as AuthenticatedDashboardVerificationRouteImport } from './routes/_authenticated/dashboard/verification'
 
 const ReferralsRoute = ReferralsRouteImport.update({
@@ -77,6 +78,12 @@ const AuthenticatedDashboardIndexRoute =
     path: '/dashboard/',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AdminVerificationContractorIdRoute =
+  AdminVerificationContractorIdRouteImport.update({
+    id: '/verification/$contractorId',
+    path: '/verification/$contractorId',
+    getParentRoute: () => AdminRouteRoute,
+  } as any)
 const AuthenticatedDashboardVerificationRoute =
   AuthenticatedDashboardVerificationRouteImport.update({
     id: '/dashboard/verification',
@@ -94,6 +101,7 @@ export interface FileRoutesByFullPath {
   '/referrals': typeof ReferralsRoute
   '/contractor/$slug': typeof ContractorSlugRoute
   '/dashboard/verification': typeof AuthenticatedDashboardVerificationRoute
+  '/admin/verification/$contractorId': typeof AdminVerificationContractorIdRoute
   '/dashboard/': typeof AuthenticatedDashboardIndexRoute
   '/admin/verification/': typeof AdminVerificationIndexRoute
 }
@@ -107,6 +115,7 @@ export interface FileRoutesByTo {
   '/referrals': typeof ReferralsRoute
   '/contractor/$slug': typeof ContractorSlugRoute
   '/dashboard/verification': typeof AuthenticatedDashboardVerificationRoute
+  '/admin/verification/$contractorId': typeof AdminVerificationContractorIdRoute
   '/dashboard': typeof AuthenticatedDashboardIndexRoute
   '/admin/verification': typeof AdminVerificationIndexRoute
 }
@@ -122,6 +131,7 @@ export interface FileRoutesById {
   '/referrals': typeof ReferralsRoute
   '/contractor/$slug': typeof ContractorSlugRoute
   '/_authenticated/dashboard/verification': typeof AuthenticatedDashboardVerificationRoute
+  '/admin/verification/$contractorId': typeof AdminVerificationContractorIdRoute
   '/_authenticated/dashboard/': typeof AuthenticatedDashboardIndexRoute
   '/admin/verification/': typeof AdminVerificationIndexRoute
 }
@@ -137,6 +147,7 @@ export interface FileRouteTypes {
     | '/referrals'
     | '/contractor/$slug'
     | '/dashboard/verification'
+    | '/admin/verification/$contractorId'
     | '/dashboard/'
     | '/admin/verification/'
   fileRoutesByTo: FileRoutesByTo
@@ -150,6 +161,7 @@ export interface FileRouteTypes {
     | '/referrals'
     | '/contractor/$slug'
     | '/dashboard/verification'
+    | '/admin/verification/$contractorId'
     | '/dashboard'
     | '/admin/verification'
   id:
@@ -164,6 +176,7 @@ export interface FileRouteTypes {
     | '/referrals'
     | '/contractor/$slug'
     | '/_authenticated/dashboard/verification'
+    | '/admin/verification/$contractorId'
     | '/_authenticated/dashboard/'
     | '/admin/verification/'
   fileRoutesById: FileRoutesById
@@ -259,6 +272,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedDashboardIndexRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/admin/verification/$contractorId': {
+      id: '/admin/verification/$contractorId'
+      path: '/verification/$contractorId'
+      fullPath: '/admin/verification/$contractorId'
+      preLoaderRoute: typeof AdminVerificationContractorIdRouteImport
+      parentRoute: typeof AdminRouteRoute
+    }
     '/_authenticated/dashboard/verification': {
       id: '/_authenticated/dashboard/verification'
       path: '/dashboard/verification'
@@ -284,10 +304,12 @@ const AuthenticatedRouteRouteWithChildren =
   AuthenticatedRouteRoute._addFileChildren(AuthenticatedRouteRouteChildren)
 
 interface AdminRouteRouteChildren {
+  AdminVerificationContractorIdRoute: typeof AdminVerificationContractorIdRoute
   AdminVerificationIndexRoute: typeof AdminVerificationIndexRoute
 }
 
 const AdminRouteRouteChildren: AdminRouteRouteChildren = {
+  AdminVerificationContractorIdRoute: AdminVerificationContractorIdRoute,
   AdminVerificationIndexRoute: AdminVerificationIndexRoute,
 }
 
