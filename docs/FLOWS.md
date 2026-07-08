@@ -70,14 +70,14 @@ Keep this updated as flows land or change — when a flow moves from ❌/🚧 to
 | Directory visibility gated by membership tier | ❌ | — | Explicitly Week 2 scope (Stripe memberships) — directory currently shows everyone regardless of tier. |
 | Featured/verified boost | ✅ | `search_contractors` RPC | `featured` is admin-only-settable (protected by the DB trigger); ranking logic verified via hostile-client scripting with a real differentiator test (verified-not-featured outranks featured-not-verified). |
 
-## 5. Verification (sub-project 1 of 3 done; Week 1 remaining for 2 & 3)
+## 5. Verification (sub-projects 1 & 3 of 3 done; sub-project 2 remaining)
 
 | Flow | Status | Where | Notes |
 |---|---|---|---|
-| License + responsible-person ID upload + submit for review | ✅ | `/dashboard/verification` | Contractor uploads 4 required docs (CSLB license, qualifying-person ID, contractor's bond, workers' comp — or a self-declared exemption) + 2 optional trust signals, then submits via `submit_for_verification()` RPC, which server-side-validates completeness and flips `verification_status` to `pending`. Replacing a document supersedes (not deletes) the old row. To test: sign up, save a company name on `/dashboard`, go to `/dashboard/verification`, upload each slot, submit. |
+| License + responsible-person ID upload + submit for review | ✅ | `/dashboard/verification` | Contractor uploads 4 required docs (CSLB license, qualifying-person ID, contractor's bond, workers' comp — or a self-declared exemption) + 2 optional trust signals, then submits via `submit_for_verification()` RPC, which server-side-validates completeness and flips `verification_status` to `pending`. Replacing a document supersedes (not deletes) the old row, and is blocked outright once `pending` (owner regains edit access only after an admin decides). To test: sign up, save a company name on `/dashboard`, go to `/dashboard/verification`, upload each slot, submit. |
 | AI first-pass document check | ❌ | — | Sub-project 2 of 3, not started. No spec written yet. |
-| Admin review panel | ❌ | — | Sub-project 3 of 3, not started. No `/admin` route exists at all. Currently the *only* way to grant `admin` or approve a verification is a direct SQL statement — there is no in-app admin experience whatsoever. |
-| Verified badge assignment | 🚧 | DB only | The `verification_status` column, the badge UI, and the owner-immutability trigger all exist and work — but nothing in the app can legitimately set `verified` yet (no admin UI). Only path today is a manual SQL update by someone with DB access. The trigger now has one narrow additional exception (owner-initiated `unverified`/`rejected` → `pending` via the RPC above only) — every other transition, and every raw client UPDATE attempt, remains fully blocked for non-admins. |
+| Admin review panel | ✅ | `/admin/verification`, `/admin/verification/$contractorId` | Role-gated (not just auth-gated — `beforeLoad` checks `user_roles` for `admin`, redirects non-admins to `/`). Pending/History tabs list submissions via `admin_list_verification_queue()`; the detail page shows the typed license number/state alongside inline document previews (signed URLs) via `admin_get_verification_detail()`, and lets the admin Approve (`admin_approve_verification()` — cross-checks every required document against real Supabase Storage objects, not just row presence) or Reject with a required reason (`admin_reject_verification()`, shown back to the contractor on `/dashboard/verification`). To test: sign in as `search-rpc-test-admin@rahul-test-buildconnect.dev`, navigate to `/admin/verification`. No nav link exists yet (URL-only for V1, by design). |
+| Verified badge assignment | ✅ | `admin_approve_verification()` RPC | The admin panel above is now the sanctioned path to `verified`/`rejected` — a raw client `UPDATE` to `verification_status` remains fully blocked for non-admins in every case except the one narrow RPC-driven `pending` transition, verified via hostile-client scripting after all admin-panel frontend work landed. |
 
 ## 6. Membership & Payments (Week 2 — not built)
 
@@ -114,12 +114,12 @@ Keep this updated as flows land or change — when a flow moves from ❌/🚧 to
 |---|---|---|---|
 | Post/browse referrals | ❌ | `referrals.tsx` | Placeholder stub (~18 lines). Melvin didn't prioritize this — parked on the iteration list, not scheduled. **No lead/RFQ marketplace, ever** — this is not that; a future referral board would be pro-to-pro job-passing, not a paid-leads system, if it's ever built. |
 
-## 11. Admin (Week 1/2 — not built)
+## 11. Admin (verification review done; content moderation not started)
 
 | Flow | Status | Where | Notes |
 |---|---|---|---|
-| Admin login / access | 🚧 | — | The `admin` role and `has_role()` check work correctly at the DB/RLS level (verified via hostile-client scripting), but there's no admin UI to log into — an admin today can only act via direct SQL or raw API calls. |
-| Verification review/approval | ❌ | — | Depends on §5. |
+| Admin login / access | ✅ | `/admin/*` | The `admin` role and `has_role()` check work at the DB/RLS level, and now also gate a real route group — `src/routes/admin/route.tsx`'s `beforeLoad` checks `user_roles` for `admin`, not just that the user is signed in. Still no way to *grant* the admin role from the app itself — that remains a direct SQL statement (see `TODO.md`). |
+| Verification review/approval | ✅ | `/admin/verification` | See §5 — full detail. |
 | Content moderation (reviews, profiles) | ❌ | — | Not designed yet. |
 
 ---
@@ -155,6 +155,6 @@ Per this project's convention (no automated test suite — `CLAUDE.md`), testing
 - **Signed-out** (`anon`)
 - **Signed-in, unverified, free tier** — the default state for any new signup today
 - **Signed-in, verified** (once §5's verification pipeline exists — until then, only reachable via a manual DB update)
-- **Admin** (once §11's admin UI exists) — for now, use the `search-rpc-test-admin@rahul-test-buildconnect.dev` test account (see `TODO.md` cleanup note — this is throwaway test data, not a real account)
+- **Admin** — sign in as `search-rpc-test-admin@rahul-test-buildconnect.dev` (see `TODO.md` cleanup note — this is throwaway test data, not a real account) and use `/admin/verification`
 
 When a flow's status changes, update its row here in the same commit as the code change — this file should never be more than one commit behind reality.
