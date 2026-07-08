@@ -10,32 +10,34 @@ Status key: ✅ PASS · ❌ FAIL · ⏳ pending execution
 
 | # | Test | Status | Evidence |
 |---|---|---|---|
-| A.1 | Signed-out, direct hit on `/admin/verification` | ⏳ | |
-| A.2 | Signed-out, direct hit on `/admin/verification/<any-id>` | ⏳ | |
-| A.3 | Signed-in, non-admin, direct hit on `/admin/verification` → redirected to `/`, not `/auth` | ⏳ | |
-| A.4 | Signed-in, non-admin, direct hit on `/admin/verification/<any-id>` → redirected to `/` | ⏳ | |
-| A.5 | Signed-in, admin, both routes load correctly | ⏳ | |
-| A.6 | No nav link anywhere in the app points to `/admin` (confirm the "URL-only for V1" decision actually holds — check header, footer, dashboard) | ⏳ | |
+| A.1 | Signed-out, direct hit on `/admin/verification` | ✅ | Redirects to `/auth?mode=signin`, no admin content. See note below re: a real but pre-existing hydration-mismatch console error on this redirect path. |
+| A.2 | Signed-out, direct hit on `/admin/verification/<any-id>` | ✅ | Same redirect, no admin content. |
+| A.3 | Signed-in, non-admin, direct hit on `/admin/verification` → redirected to `/`, not `/auth` | ✅ | Confirmed. |
+| A.4 | Signed-in, non-admin, direct hit on `/admin/verification/<any-id>` → redirected to `/` | ✅ | Confirmed. |
+| A.5 | Signed-in, admin, both routes load correctly | ✅ | Real queue + real detail content at both. |
+| A.6 | No nav link anywhere in the app points to `/admin` (confirm the "URL-only for V1" decision actually holds — check header, footer, dashboard) | ✅ | Confirmed via DOM query, not just visual scan — no `/admin` link in desktop nav, footer, or mobile menu. |
+
+**Finding (not blocking, pre-existing, tracked in `TODO.md`):** signed-out access to any `beforeLoad`-redirect-to-`/auth` route (`/admin/verification` and, confirmed independently, the pre-existing `/dashboard` and `/dashboard/verification`) throws a real React hydration-mismatch error in the browser console. Root-caused: the header's nav `<Link>` computes `active`/`data-status`/`aria-current` against the router's pathname, which differs between SSR (rendered against the originally-requested URL) and the client (already redirected to `/auth` by the time hydration completes) — so the exact same "Sign in" link node gets different props server vs. client. This predates this branch entirely (it's in `_authenticated/route.tsx`'s pattern, which `admin/route.tsx` copied) — the admin branch didn't introduce it, it just added a second route that exercises the same pre-existing defect.
 
 ## B. Admin queue (`/admin/verification`)
 
 | # | Test | Status | Evidence |
 |---|---|---|---|
-| B.1 | Pending tab shows real pending contractors with correct company/city/state | ⏳ | |
-| B.2 | History tab shows verified + rejected contractors, newest-first | ⏳ | |
-| B.3 | Rejected rows in History show the rejection reason inline | ⏳ | |
-| B.4 | Switching tabs doesn't lose/corrupt state, no console errors | ⏳ | |
-| B.5 | Clicking a row navigates to the correct `/admin/verification/$id` | ⏳ | |
-| B.6 | Empty state: a scenario with zero pending (or confirm existing empty-state copy is correct if one already exists) | ⏳ | |
+| B.1 | Pending tab shows real pending contractors with correct company/city/state | ✅ | 9 real pending contractors, correct data, 0 console errors. Some show "—, CA" for city — traced to real `city_id: null` in that test data, not an app bug. |
+| B.2 | History tab shows verified + rejected contractors, newest-first | ✅ | Verified against raw RPC response timestamps — UI order is the exact reverse of the ascending API response. |
+| B.3 | Rejected rows in History show the rejection reason inline | ✅ | Confirmed. |
+| B.4 | Switching tabs doesn't lose/corrupt state, no console errors | ✅ | 4x rapid switching, 0 errors, correct counts (9/12), no duplication. |
+| B.5 | Clicking a row navigates to the correct `/admin/verification/$id` | ✅ | URL matched the clicked row's real contractor ID exactly. |
+| B.6 | Empty state: a scenario with zero pending (or confirm existing empty-state copy is correct if one already exists) | ⏳ | Not yet directly tested — current queue always has pending rows from prior test data. |
 
 ## C. Admin review detail page — rendering
 
 | # | Test | Status | Evidence |
 |---|---|---|---|
-| C.1 | Typed `license_number`/`license_state` display correctly for cross-check | ⏳ | |
-| C.2 | Image documents (png/jpg) render inline | ⏳ | |
-| C.3 | Non-image documents (the workers'-comp exemption `.txt`) render as a "View document" link, opens a real signed URL | ⏳ | |
-| C.4 | Visiting a contractor who is NOT pending (e.g. already verified) — confirm Approve/Reject buttons are correctly hidden/disabled, not just cosmetically greyed | ⏳ | |
+| C.1 | Typed `license_number`/`license_state` display correctly for cross-check | ✅ | Real value shown: `Typed license number: CSLB-1234567 (CA)`. |
+| C.2 | Image documents (png/jpg) render inline | ✅ | All 6 slots checked via `querySelectorAll`, real signed Supabase Storage URLs on `<img>` tags. |
+| C.3 | Non-image documents (the workers'-comp exemption `.txt`) render as a "View document" link, opens a real signed URL | ✅ | Confirmed on a real exemption-path contractor; link opened a real signed URL, fetch returned 200/text-plain with genuine declaration text. |
+| C.4 | Visiting a contractor who is NOT pending (e.g. already verified) — confirm Approve/Reject buttons are correctly hidden/disabled, not just cosmetically greyed | ✅ | Checked via `querySelectorAll("button")` on both a verified and a rejected contractor's detail page — zero Approve/Reject buttons exist in the DOM at all. |
 
 ## D. Admin approve — happy path + edge cases
 
