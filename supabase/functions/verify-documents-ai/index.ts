@@ -61,12 +61,26 @@ function ownsFile(filePath: string, ownerUserId: string): boolean {
 
 // --- Step 4: Gemini 2.5 Flash extraction ------------------------------------
 
+// Spreading a Uint8Array into String.fromCharCode(...bytes) as individual
+// arguments hits V8's function-argument-count limit (~65-128K args) for any
+// file beyond that many bytes -- real license PDFs/ID photos routinely
+// exceed it, throwing RangeError: Maximum call stack size exceeded. Convert
+// in fixed-size chunks instead so arbitrarily large files work.
+function toBase64(bytes: Uint8Array): string {
+  const CHUNK_SIZE = 8192;
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += CHUNK_SIZE) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + CHUNK_SIZE));
+  }
+  return btoa(binary);
+}
+
 async function extractDocumentFields(fileBytes: Uint8Array, mimeType: string): Promise<{
   doc_type_guess: string;
   extracted_fields: Record<string, unknown>;
   expiry_date: string | null;
 }> {
-  const base64Data = btoa(String.fromCharCode(...fileBytes));
+  const base64Data = toBase64(fileBytes);
   const response = await fetch(
     "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
     {
@@ -105,7 +119,18 @@ async function extractDocumentFields(fileBytes: Uint8Array, mimeType: string): P
     throw new Error(`Gemini API error: ${response.status} ${await response.text()}`);
   }
   const result = await response.json();
-  const text = result.candidates[0].content.parts[0].text;
+  const text = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+  if (typeof text !== "string") {
+    // A blocked/empty response (e.g. safety filtering, no candidates) has a
+    // different shape than a normal completion -- surface that clearly
+    // instead of letting "Cannot read properties of undefined" reach the
+    // stored error_message.
+    const finishReason = result?.candidates?.[0]?.finishReason;
+    const blockReason = result?.promptFeedback?.blockReason;
+    throw new Error(
+      `Gemini returned no usable text (finishReason=${finishReason ?? "unknown"}, blockReason=${blockReason ?? "none"})`,
+    );
+  }
   return JSON.parse(text);
 }
 
