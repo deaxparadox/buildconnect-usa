@@ -178,6 +178,11 @@ function VerificationPage() {
       <p className="mt-2 text-muted-foreground">
         Upload the documents below. An admin reviews every submission before granting the Verified badge.
       </p>
+      {profile?.verification_status === "rejected" && profile.rejection_reason && (
+        <p className="mt-2 text-sm text-destructive">
+          Your last submission was rejected: {profile.rejection_reason}
+        </p>
+      )}
 
       <div className="mt-8 space-y-4">
         {SLOTS.filter((s) => s.docType !== "workers_comp_exemption").map((slot) => {
