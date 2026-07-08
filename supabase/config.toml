@@ -1,1 +1,16 @@
 project_id = "vvrctvncvwpuxvsehkqq"
+[functions.verify-documents-ai]
+enabled = true
+# This function does its own auth (shared-secret header for the Database
+# Webhook, or an admin-role JWT check for the "Re-run AI check" button) inside
+# the handler -- see checkAuth() in index.ts. The platform-level JWT gate must
+# be off so the webhook's non-JWT X-Webhook-Secret call isn't rejected before
+# it even reaches our code.
+verify_jwt = false
+import_map = "./functions/verify-documents-ai/deno.json"
+# Uncomment to specify a custom file path to the entrypoint.
+# Supported file extensions are: .ts, .js, .mjs, .jsx, .tsx
+entrypoint = "./functions/verify-documents-ai/index.ts"
+# Specifies static files to be bundled with the function. Supports glob patterns.
+# For example, if you want to serve static HTML pages in your function:
+# static_files = [ "./functions/verify-documents-ai/*.html" ]

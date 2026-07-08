@@ -1,0 +1,248 @@
+// verify-documents-ai
+//
+// AI first-pass check on a contractor's verification documents (sub-project 2
+// of 3 in the verification workflow: upload -> AI check [this] -> admin panel).
+// See docs/specs/2026-07-08-verification-ai-check.md.
+//
+// Two legitimate callers, with different auth, and NO fallthrough between them:
+//   1. The Database Webhook (Task 2) -- shared secret in `X-Webhook-Secret`,
+//      fired when a contractor's verification_status transitions to `pending`.
+//   2. The admin's "Re-run AI check" button (Task 5) -- a normal Supabase Auth
+//      JWT for a user with the `admin` role, in `Authorization: Bearer <jwt>`.
+//
+// This function does 100% of its own auth inside the handler below -- there is
+// no framework-level auth gate in front of it (see supabase/config.toml,
+// verify_jwt = false for this function).
+//
+// Setup type definitions for built-in Supabase Runtime APIs
+import "@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "npm:@supabase/supabase-js@2";
+
+const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
+const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const WEBHOOK_SHARED_SECRET = Deno.env.get("WEBHOOK_SHARED_SECRET")!;
+const GEMINI_API_KEY = Deno.env.get("GEMINI_API_KEY")!;
+
+const supabase = createClient(SUPABASE_URL, SERVICE_ROLE_KEY);
+
+// --- Step 2: auth, no fallthrough between branches -------------------------
+
+async function checkAuth(req: Request): Promise<{ ok: true } | { ok: false; status: number }> {
+  const webhookSecret = req.headers.get("X-Webhook-Secret");
+  if (webhookSecret !== null) {
+    // Present but wrong: return 401 immediately, do NOT fall through to
+    // checking Authorization even if one is also present on the request.
+    if (webhookSecret === WEBHOOK_SHARED_SECRET) return { ok: true };
+    return { ok: false, status: 401 };
+  }
+
+  const authHeader = req.headers.get("Authorization");
+  if (authHeader?.startsWith("Bearer ")) {
+    const token = authHeader.slice("Bearer ".length);
+    const { data: userData, error: userError } = await supabase.auth.getUser(token);
+    if (userError || !userData.user) return { ok: false, status: 401 };
+    const { data: roleRows } = await supabase
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", userData.user.id)
+      .eq("role", "admin");
+    if (roleRows?.length) return { ok: true };
+    return { ok: false, status: 401 };
+  }
+
+  return { ok: false, status: 401 };
+}
+
+// --- Step 3: file ownership --------------------------------------------
+
+function ownsFile(filePath: string, ownerUserId: string): boolean {
+  return filePath.startsWith(`${ownerUserId}/`);
+}
+
+// --- Step 4: Gemini 2.5 Flash extraction ------------------------------------
+
+async function extractDocumentFields(fileBytes: Uint8Array, mimeType: string): Promise<{
+  doc_type_guess: string;
+  extracted_fields: Record<string, unknown>;
+  expiry_date: string | null;
+}> {
+  const base64Data = btoa(String.fromCharCode(...fileBytes));
+  const response = await fetch(
+    "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": GEMINI_API_KEY },
+      body: JSON.stringify({
+        contents: [{
+          parts: [
+            { inline_data: { mime_type: mimeType, data: base64Data } },
+            { text: "Read this document. Identify what type of document it is (a CSLB contractor's license, a government-issued ID, a contractor's bond certificate, a workers' compensation certificate, a general liability certificate, or a local business license), extract any license/certificate number, the name on the document, and any expiry/expiration date you can find." },
+          ],
+        }],
+        generationConfig: {
+          response_mime_type: "application/json",
+          response_schema: {
+            type: "object",
+            properties: {
+              doc_type_guess: { type: "string" },
+              extracted_fields: {
+                type: "object",
+                properties: {
+                  license_number: { type: "string", nullable: true },
+                  name: { type: "string", nullable: true },
+                },
+                required: ["license_number", "name"],
+              },
+              expiry_date: { type: "string", nullable: true },
+            },
+            required: ["doc_type_guess", "extracted_fields"],
+          },
+        },
+      }),
+    },
+  );
+  if (!response.ok) {
+    throw new Error(`Gemini API error: ${response.status} ${await response.text()}`);
+  }
+  const result = await response.json();
+  const text = result.candidates[0].content.parts[0].text;
+  return JSON.parse(text);
+}
+
+// --- Step 5: per-document processing, flags, result write ------------------
+
+const DOC_TYPE_TO_LABEL: Record<string, string> = {
+  cslb_license: "cslb license",
+  qualifying_person_id: "government id",
+  contractor_bond: "contractor bond certificate",
+  workers_comp: "workers compensation certificate",
+  workers_comp_exemption: "workers compensation exemption declaration",
+  general_liability: "general liability certificate",
+  business_license: "business license",
+};
+
+function normalizeLicenseNumber(value: string): string {
+  return value.trim().replace(/[^a-zA-Z0-9]/g, "").toUpperCase();
+}
+
+async function processDocument(
+  doc: { id: string; doc_type: string; file_path: string },
+  profile: { user_id: string; license_number: string | null },
+) {
+  if (!ownsFile(doc.file_path, profile.user_id)) {
+    await supabase.from("verification_document_ai_results").insert({
+      document_id: doc.id,
+      status: "failed",
+      error_message: "file_path does not match contractor's own storage folder",
+      checked_at: new Date().toISOString(),
+    });
+    return;
+  }
+
+  try {
+    const { data: fileBlob, error: downloadError } = await supabase.storage
+      .from("verification-docs")
+      .download(doc.file_path);
+    if (downloadError || !fileBlob) throw new Error(`download failed: ${downloadError?.message}`);
+    const fileBytes = new Uint8Array(await fileBlob.arrayBuffer());
+    const mimeType = fileBlob.type ||
+      (doc.file_path.endsWith(".pdf") ? "application/pdf" : doc.file_path.endsWith(".txt") ? "text/plain" : "image/png");
+
+    const extraction = await extractDocumentFields(fileBytes, mimeType);
+
+    const flags: string[] = [];
+    const expectedLabel = DOC_TYPE_TO_LABEL[doc.doc_type];
+    if (expectedLabel && !extraction.doc_type_guess.toLowerCase().includes(expectedLabel.split(" ")[0])) {
+      flags.push("doc_type_mismatch");
+    }
+    if (extraction.expiry_date) {
+      const expiry = new Date(extraction.expiry_date);
+      if (!isNaN(expiry.getTime()) && expiry.getTime() < Date.now()) {
+        flags.push("expired");
+      }
+    }
+    if (doc.doc_type === "cslb_license" && profile.license_number && profile.license_number.trim() !== "") {
+      const extractedLicenseNumber = extraction.extracted_fields["license_number"];
+      if (typeof extractedLicenseNumber === "string") {
+        if (normalizeLicenseNumber(extractedLicenseNumber) !== normalizeLicenseNumber(profile.license_number)) {
+          flags.push("license_number_mismatch");
+        }
+      }
+    }
+
+    await supabase.from("verification_document_ai_results").insert({
+      document_id: doc.id,
+      status: "done",
+      extracted: extraction.extracted_fields,
+      flags,
+      model: "gemini-2.5-flash",
+      checked_at: new Date().toISOString(),
+    });
+  } catch (err) {
+    await supabase.from("verification_document_ai_results").insert({
+      document_id: doc.id,
+      status: "failed",
+      error_message: err instanceof Error ? err.message : String(err),
+      checked_at: new Date().toISOString(),
+    });
+  }
+}
+
+// --- Handler -----------------------------------------------------------
+
+Deno.serve(async (req: Request): Promise<Response> => {
+  const authResult = await checkAuth(req);
+  if (!authResult.ok) {
+    return new Response(JSON.stringify({ error: "unauthorized" }), {
+      status: authResult.status,
+      headers: { "Content-Type": "application/json" },
+    });
+  }
+
+  let contractor_id: string | undefined;
+  try {
+    ({ contractor_id } = await req.json());
+  } catch {
+    return new Response(JSON.stringify({ error: "invalid JSON body" }), {
+      status: 400,
+      headers: { "Content-Type": "application/json" },
+    });
+  }
+  if (!contractor_id) {
+    return new Response(JSON.stringify({ error: "contractor_id is required" }), {
+      status: 400,
+      headers: { "Content-Type": "application/json" },
+    });
+  }
+
+  const { data: profile, error: profileError } = await supabase
+    .from("contractor_profiles")
+    .select("id, user_id, license_number")
+    .eq("id", contractor_id)
+    .single();
+  if (profileError || !profile) {
+    return new Response(JSON.stringify({ error: "contractor not found" }), {
+      status: 404,
+      headers: { "Content-Type": "application/json" },
+    });
+  }
+
+  const { data: documents, error: docsError } = await supabase
+    .from("verification_documents")
+    .select("id, doc_type, file_path")
+    .eq("contractor_id", contractor_id)
+    .is("superseded_at", null);
+  if (docsError) {
+    return new Response(JSON.stringify({ error: docsError.message }), {
+      status: 500,
+      headers: { "Content-Type": "application/json" },
+    });
+  }
+
+  await Promise.all((documents ?? []).map((doc) => processDocument(doc, profile)));
+
+  return new Response(JSON.stringify({ ok: true, processed: documents?.length ?? 0 }), {
+    status: 200,
+    headers: { "Content-Type": "application/json" },
+  });
+});
