@@ -50,7 +50,7 @@ Keep this updated as flows land or change — when a flow moves from ❌/🚧 to
 |---|---|---|---|
 | View public profile (signed out) | ✅ | `contractor.$slug.tsx` | Shows safe fields only (`contractor_profiles_public` view) — no phone/email/license. |
 | City name displays correctly | ✅ | `contractor.$slug.tsx` | Resolves `city_id` → name via the shared `useCities()` hook (fixed 2026-07-07 — three files previously had a React Query cache-key collision that could silently break this depending on navigation order). |
-| Verified badge / membership tier badge | ✅ | `contractor.$slug.tsx` | Displays correctly; nothing yet *drives* a contractor to `verified` except a manual DB update (see §5 — no admin UI exists). |
+| Verified badge / membership tier badge | ✅ | `contractor.$slug.tsx` | Displays correctly; a contractor now reaches `verified` through the real product flow (upload documents → admin approves, see §5) — no longer only reachable via a manual DB update. |
 | Trades list | ✅ | `contractor.$slug.tsx` | |
 | Contact reveal (phone/email) | ❌ | `contractor.$slug.tsx` | Deliberately not implemented — raw contact columns aren't readable by anyone but the owner/admin (the PII security fix). Copy says "shared once you're connected — messaging is launching soon," which is honest: the controlled reveal path is Messaging (§7), not built yet. |
 | Project showcase on profile | ❌ | `contractor.$slug.tsx` | Placeholder text only ("launches in the next phase"). No `projects`/`project_media` tables exist. |
@@ -140,7 +140,7 @@ There are three separate axes of "role" here, and it matters which one you mean 
 
 `admin`, `contractor`, `general_contractor`, `architect_engineer`, `supplier`, `developer`, `designer`, `homeowner`
 
-- **Only `admin` currently changes access:** full read/write on every contractor's row, and the only role that can bypass the status-protection trigger to actually set `verified`/`membership_tier`/`featured`. Can **never** be self-granted at signup (`handle_new_user()` whitelists everything else, forcing unexpected values to `contractor`) — the only way to become admin today is a direct SQL grant, since no admin UI exists (§11).
+- **Only `admin` currently changes access:** full read/write on every contractor's row, and the only role that can bypass the status-protection trigger to actually set `verified`/`membership_tier`/`featured`. Can **never** be self-granted at signup (`handle_new_user()` whitelists everything else, forcing unexpected values to `contractor`) — the only way to become admin today is a direct SQL grant. An admin UI now exists for *using* the role (§11, `/admin/verification`) — there's just no in-app way to *grant* the role itself yet.
 - **The other seven are currently just a descriptive label**, picked at signup. None of them restrict or unlock anything differently from one another right now — they're all "authenticated, non-admin" as far as the security model goes. They exist for future use (e.g. distinguishing homeowners from pros in some later feature) but aren't enforced anywhere yet.
 
 ### Membership tier (`membership_tier` on each contractor's profile)
@@ -154,7 +154,7 @@ There are three separate axes of "role" here, and it matters which one you mean 
 Per this project's convention (no automated test suite — `CLAUDE.md`), testing means clicking through at each access level from the Roles section above. For each ✅ flow above, periodically re-verify as:
 - **Signed-out** (`anon`)
 - **Signed-in, unverified, free tier** — the default state for any new signup today
-- **Signed-in, verified** (once §5's verification pipeline exists — until then, only reachable via a manual DB update)
+- **Signed-in, verified** — now reachable through the real product flow: upload documents on `/dashboard/verification`, submit, then an admin approves at `/admin/verification` (no longer only reachable via a manual DB update)
 - **Admin** — sign in as `search-rpc-test-admin@rahul-test-buildconnect.dev` (see `TODO.md` cleanup note — this is throwaway test data, not a real account) and use `/admin/verification`
 
 When a flow's status changes, update its row here in the same commit as the code change — this file should never be more than one commit behind reality.
