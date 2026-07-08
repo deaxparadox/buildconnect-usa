@@ -611,7 +611,15 @@ function DocumentRow({
         </a>
       )}
       <div className="mt-3 border-t border-border pt-3 text-xs">
-        {!aiResult && (
+        {/* admin_get_verification_detail's ai_results aggregation can surface "no
+            result yet" as either SQL null (zero verification_documents rows) or a
+            non-null stub object with every field null (documents exist, left join
+            lateral produced a row, but no verification_document_ai_results row
+            exists yet) -- checking !aiResult alone only catches the first shape.
+            Checking !aiResult?.status catches both, since status is null in the
+            stub case and a real value ("done"/"failed") once the Edge Function
+            has actually written a result. Found during Task 3's review. */}
+        {!aiResult?.status && (
           <div className="flex items-center justify-between gap-2">
             <span className="text-muted-foreground">AI check in progress…</span>
             <Button size="sm" variant="outline" disabled={reRunning} onClick={onReRun}>
