@@ -31,7 +31,7 @@
 **Interfaces:**
 - Produces: `public.contractor_profiles.rejection_reason` (text, nullable), protected the same way as `verification_status`/`membership_tier`/`featured` — non-admin insert/update to a non-default value raises an exception. `verification_documents` RLS: owner can always `SELECT` their own rows; owner can `INSERT`/`UPDATE`/`DELETE` their own rows only when the related `contractor_profiles.verification_status <> 'pending'`.
 
-- [ ] **Step 1: Write the migration**
+- [x] **Step 1: Write the migration**
 
 ```sql
 -- Sub-project 3 of verification (upload -> AI check -> admin panel).
@@ -103,11 +103,11 @@ on public.verification_documents for delete
 using (exists (select 1 from public.contractor_profiles cp where cp.id = contractor_id and cp.user_id = auth.uid() and cp.verification_status <> 'pending'));
 ```
 
-- [ ] **Step 2: Ask the user to run `supabase db push`**
+- [x] **Step 2: Ask the user to run `supabase db push`**
 
 Tell the user: "New migration ready at `supabase/migrations/20260707140000_admin_panel_schema.sql`. Can you run `supabase db push`?" Wait for confirmation before continuing.
 
-- [ ] **Step 3: Script-verify as a hostile client**
+- [x] **Step 3: Script-verify as a hostile client**
 
 Write and run a throwaway Node script (anon/publishable key only) that:
 1. Signs up/in as a fresh test contractor, creates a `contractor_profiles` row, inserts `verification_documents` rows for `cslb_license`, `qualifying_person_id`, `contractor_bond`, `workers_comp_exemption` — expect all inserts to succeed (status is `unverified`).
@@ -120,7 +120,7 @@ Write and run a throwaway Node script (anon/publishable key only) that:
 
 Expected: all 7 checks pass exactly as described. Delete the throwaway script after (or leave untracked in scratchpad).
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 ```bash
 git add supabase/migrations/20260707140000_admin_panel_schema.sql
@@ -138,7 +138,7 @@ git commit -m "Add rejection_reason column, extend trigger protection, block ver
 - Consumes: `public.verification_documents` (Task 1's RLS doesn't affect these — they're `SECURITY DEFINER`), `public.has_role()`, `storage.objects` (Supabase Storage's own metadata table).
 - Produces: RPC `public.admin_approve_verification(target_contractor_id uuid) returns void`, RPC `public.admin_reject_verification(target_contractor_id uuid, reason text) returns void`. Both callable by `authenticated`, both raise a Postgres exception (surfaced as `error.message`) if the caller isn't an admin, if the target isn't currently `pending`, or (approve only) if a required document's file doesn't really exist in storage, or (reject only) if `reason` is empty/whitespace.
 
-- [ ] **Step 1: Write the migration**
+- [x] **Step 1: Write the migration**
 
 ```sql
 create or replace function public.admin_approve_verification(target_contractor_id uuid)
@@ -218,11 +218,11 @@ revoke execute on function public.admin_reject_verification(uuid, text) from pub
 grant execute on function public.admin_reject_verification(uuid, text) to authenticated;
 ```
 
-- [ ] **Step 2: Ask the user to run `supabase db push`**
+- [x] **Step 2: Ask the user to run `supabase db push`**
 
 Tell the user: "Next migration ready: `20260707140100_admin_write_rpcs.sql`. Run `supabase db push` again?"
 
-- [ ] **Step 3: Script-verify as a hostile client**
+- [x] **Step 3: Script-verify as a hostile client**
 
 Write and run a throwaway Node script (anon/publishable key only) covering:
 1. As a non-admin (any signed-in contractor), call `admin_approve_verification(<any contractor id>)` — expect the "only an admin" exception, no status change.
@@ -235,7 +235,7 @@ Write and run a throwaway Node script (anon/publishable key only) covering:
 
 Expected: all checks pass exactly as described. Delete the throwaway script after (or leave untracked in scratchpad).
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 ```bash
 git add supabase/migrations/20260707140100_admin_write_rpcs.sql
@@ -252,7 +252,7 @@ git commit -m "Add admin_approve_verification and admin_reject_verification RPCs
 **Interfaces:**
 - Produces: RPC `public.admin_list_verification_queue(status_filter public.verification_status[]) returns table (id uuid, slug text, company_name text, city_id uuid, state text, verification_status public.verification_status, rejection_reason text, updated_at timestamptz)`. RPC `public.admin_get_verification_detail(target_contractor_id uuid) returns table (id uuid, company_name text, license_number text, license_state text, verification_status public.verification_status, rejection_reason text)`. Both `SECURITY DEFINER`, both raise an exception for non-admins (returning zero rows would be ambiguous with "no results" — an explicit exception is clearer for the frontend to distinguish "not authorized" from "empty list").
 
-- [ ] **Step 1: Write the migration**
+- [x] **Step 1: Write the migration**
 
 ```sql
 create or replace function public.admin_list_verification_queue(status_filter public.verification_status[])
@@ -294,11 +294,11 @@ revoke execute on function public.admin_get_verification_detail(uuid) from publi
 grant execute on function public.admin_get_verification_detail(uuid) to authenticated;
 ```
 
-- [ ] **Step 2: Ask the user to run `supabase db push`**
+- [x] **Step 2: Ask the user to run `supabase db push`**
 
 Tell the user: "Next migration ready: `20260707140200_admin_read_rpcs.sql`. Run `supabase db push` again?"
 
-- [ ] **Step 3: Script-verify as a hostile client**
+- [x] **Step 3: Script-verify as a hostile client**
 
 Write and run a throwaway Node script (anon/publishable key only):
 1. As a non-admin contractor, call `admin_list_verification_queue(array['pending'])` — expect the "only an admin" exception.
@@ -308,7 +308,7 @@ Write and run a throwaway Node script (anon/publishable key only):
 
 Expected: all 4 checks pass exactly as described. Delete the throwaway script after (or leave untracked in scratchpad).
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 ```bash
 git add supabase/migrations/20260707140200_admin_read_rpcs.sql
@@ -325,7 +325,7 @@ git commit -m "Add admin_list_verification_queue and admin_get_verification_deta
 **Interfaces:**
 - Produces: layout route `/admin` — any route nested under `src/routes/admin/` (Tasks 5 and 6) inherits this guard automatically, the same way everything under `src/routes/_authenticated/` inherits that group's guard. Route context adds `user` (the `User` object from `supabase.auth.getUser()`), matching `_authenticated/route.tsx`'s existing shape.
 
-- [ ] **Step 1: Write the route**
+- [x] **Step 1: Write the route**
 
 ```tsx
 import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
@@ -350,12 +350,12 @@ export const Route = createFileRoute("/admin")({
 });
 ```
 
-- [ ] **Step 2: Typecheck**
+- [x] **Step 2: Typecheck**
 
 Run: `bunx tsc --noEmit`
 Expected: no errors. (This route has no children yet, so it won't be reachable in the browser until Task 5 adds `verification/index.tsx` — that's expected, don't try to test navigation yet.)
 
-- [ ] **Step 3: Commit**
+- [x] **Step 3: Commit**
 
 ```bash
 git add src/routes/admin/route.tsx
@@ -373,7 +373,7 @@ git commit -m "Add role-gated admin route group layout"
 - Consumes: `public.admin_list_verification_queue(status_filter)` RPC (Task 3), `public.cities` via the shared `useCities()` hook (`src/hooks/use-cities.ts`, existing).
 - Produces: route `/admin/verification`, no exports consumed by later tasks (Task 6 is a sibling route, not a dependent).
 
-- [ ] **Step 1: Write the route**
+- [x] **Step 1: Write the route**
 
 ```tsx
 import { useState } from "react";
@@ -480,16 +480,16 @@ function AdminVerificationQueue() {
 }
 ```
 
-- [ ] **Step 2: Typecheck**
+- [x] **Step 2: Typecheck**
 
 Run: `bunx tsc --noEmit`
 Expected: no errors. (`(supabase as any).rpc("admin_list_verification_queue", ...)` is the deliberate cast pattern for schema not yet in generated types.)
 
-- [ ] **Step 3: Browser-verify**
+- [x] **Step 3: Browser-verify**
 
 With `bun run dev` running: sign in as the admin test account (`search-rpc-test-admin@rahul-test-buildconnect.dev` / `TestPass123!`), navigate to `/admin/verification`. Confirm the Pending tab loads (empty state or real rows depending on current test data), the History tab loads separately, and clicking a row attempts to navigate to `/admin/verification/$contractorId` (a 404 is expected until Task 6 lands — just confirm the link target and that the queue itself renders without errors). Also confirm that signing in as a *non-admin* test contractor and navigating directly to `/admin/verification` redirects to `/` (the Task 4 guard).
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 ```bash
 git add src/routes/admin/verification/index.tsx
@@ -507,7 +507,7 @@ git commit -m "Add admin verification queue page"
 - Consumes: `public.admin_get_verification_detail(target_contractor_id)` RPC (Task 3), `public.admin_approve_verification(target_contractor_id)` / `public.admin_reject_verification(target_contractor_id, reason)` RPCs (Task 2), `public.verification_documents` (direct select — the existing `"Admin reads all verification documents"` policy from sub-project 1 already permits this, no column-grant restriction applies to this table), `supabase.storage.from("verification-docs").createSignedUrl()`.
 - Produces: route `/admin/verification/$contractorId`, no exports consumed elsewhere.
 
-- [ ] **Step 1: Write the route**
+- [x] **Step 1: Write the route**
 
 ```tsx
 import { useState } from "react";
@@ -737,12 +737,12 @@ function AdminVerificationDetail() {
 }
 ```
 
-- [ ] **Step 2: Typecheck**
+- [x] **Step 2: Typecheck**
 
 Run: `bunx tsc --noEmit`
 Expected: no errors.
 
-- [ ] **Step 3: Browser-verify end-to-end as the admin**
+- [x] **Step 3: Browser-verify end-to-end as the admin**
 
 With `bun run dev` running:
 1. As a fresh test contractor, go through the full sub-project-1 upload flow (`/dashboard` → save a company name and a real license number/state → `/dashboard/verification` → upload all 4 required docs with real small image files → Submit for review). Confirm status is `pending`.
@@ -754,7 +754,7 @@ With `bun run dev` running:
 7. As the contractor, replace one of the required documents (now allowed again since status is no longer `pending`) and resubmit. Confirm status is `pending` again.
 8. As the admin, find this contractor in the Pending tab again, open it, click "Approve". Confirm a toast, redirect to the queue, and the History tab now shows this contractor as `verified` with no rejection reason.
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 ```bash
 git add src/routes/admin/verification/'$contractorId.tsx'
@@ -771,7 +771,7 @@ git commit -m "Add admin verification review detail page with approve/reject act
 **Interfaces:**
 - Consumes: `profile.rejection_reason` — already returned by `get_own_contractor_profile()` with no query changes needed (it's a `select *` internally, so a newly-added column is included automatically once the migration from Task 1 is applied).
 
-- [ ] **Step 1: Add the rejection reason display**
+- [x] **Step 1: Add the rejection reason display**
 
 In `src/routes/_authenticated/dashboard/verification.tsx`, find this block (around line 178):
 
@@ -794,16 +794,16 @@ Replace it with:
       )}
 ```
 
-- [ ] **Step 2: Typecheck**
+- [x] **Step 2: Typecheck**
 
 Run: `bunx tsc --noEmit`
 Expected: no errors.
 
-- [ ] **Step 3: Browser-verify**
+- [x] **Step 3: Browser-verify**
 
 Using the contractor from Task 6 Step 3 (rejected, with a reason set), sign in as them and navigate to `/dashboard/verification`. Confirm the rejection reason text now displays. (If that contractor was already re-approved by the end of Task 6's walkthrough, use a fresh contractor rejected specifically for this check instead.)
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 ```bash
 git add src/routes/_authenticated/dashboard/verification.tsx
@@ -816,24 +816,24 @@ git commit -m "Show rejection reason to the contractor on the verification page"
 
 **Files:** none (verification + docs only)
 
-- [ ] **Step 1: Full typecheck**
+- [x] **Step 1: Full typecheck**
 
 Run: `bunx tsc --noEmit`
 Expected: zero errors.
 
-- [ ] **Step 2: Re-run the Task 1 Step 3 hostile-client regression checks**
+- [x] **Step 2: Re-run the Task 1 Step 3 hostile-client regression checks**
 
 Re-run all 7 checks from Task 1 Step 3 one more time now that the full panel exists, to confirm nothing in the frontend work reopened the pending-edit-block or the trigger's `rejection_reason` protection.
 
-- [ ] **Step 3: Full browser walk-through as a brand-new contractor + admin, back to back**
+- [x] **Step 3: Full browser walk-through as a brand-new contractor + admin, back to back**
 
 Sign up a genuinely new contractor (not a pre-seeded test account), complete their profile with a real license number, upload all 4 required verification documents, submit. Sign in as the admin, find and approve them from a cold queue load (not mid-session state from a previous step). Sign back in as the contractor and confirm `/dashboard` and `/dashboard/verification` both show `verified`.
 
-- [ ] **Step 4: Update tracking docs**
+- [x] **Step 4: Update tracking docs**
 
 Update `TODO.md`: move "Verification sub-project 3: admin review panel" from "Todo — Week 1" to "Done", with today's date and a reference to this plan and the spec. Remove the two design-question bullets under it (file_path-existence and mid-review-swap) since both are now resolved by this implementation — replace with a one-line note confirming how each was resolved (server-side storage.objects check; RLS blocks edits while pending). Update `docs/HANDOFF.md`'s "Current state of the code" and "Current status & next tasks" sections to reflect that all 3 verification sub-projects are complete except sub-project 2 (AI first-pass check, still not started, still no spec). Update `docs/FLOWS.md` §5 (mark "Admin review panel" and "Verified badge assignment" ✅) and §11 (mark "Admin login / access" ✅, "Verification review/approval" ✅).
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add TODO.md docs/HANDOFF.md docs/FLOWS.md
