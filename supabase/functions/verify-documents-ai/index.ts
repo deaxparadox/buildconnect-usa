@@ -25,6 +25,17 @@ const GEMINI_API_KEY = Deno.env.get("GEMINI_API_KEY")!;
 
 const supabase = createClient(SUPABASE_URL, SERVICE_ROLE_KEY);
 
+// Edge Functions run on a separate Deno runtime that does not add CORS
+// headers automatically -- every response (including the OPTIONS preflight)
+// must set these explicitly, or the browser-invoked "Re-run AI check" caller
+// (Task 5) gets blocked client-side before the request is even sent.
+// https://supabase.com/docs/guides/functions/cors
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-webhook-secret",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+
 // --- Step 2: auth, no fallthrough between branches -------------------------
 
 async function checkAuth(req: Request): Promise<{ ok: true } | { ok: false; status: number }> {
@@ -216,11 +227,15 @@ async function processDocument(
 // --- Handler -----------------------------------------------------------
 
 Deno.serve(async (req: Request): Promise<Response> => {
+  if (req.method === "OPTIONS") {
+    return new Response("ok", { headers: corsHeaders });
+  }
+
   const authResult = await checkAuth(req);
   if (!authResult.ok) {
     return new Response(JSON.stringify({ error: "unauthorized" }), {
       status: authResult.status,
-      headers: { "Content-Type": "application/json" },
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   }
 
@@ -230,13 +245,13 @@ Deno.serve(async (req: Request): Promise<Response> => {
   } catch {
     return new Response(JSON.stringify({ error: "invalid JSON body" }), {
       status: 400,
-      headers: { "Content-Type": "application/json" },
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   }
   if (!contractor_id) {
     return new Response(JSON.stringify({ error: "contractor_id is required" }), {
       status: 400,
-      headers: { "Content-Type": "application/json" },
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   }
 
@@ -248,7 +263,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
   if (profileError || !profile) {
     return new Response(JSON.stringify({ error: "contractor not found" }), {
       status: 404,
-      headers: { "Content-Type": "application/json" },
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   }
 
@@ -260,7 +275,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
   if (docsError) {
     return new Response(JSON.stringify({ error: docsError.message }), {
       status: 500,
-      headers: { "Content-Type": "application/json" },
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   }
 
@@ -268,6 +283,6 @@ Deno.serve(async (req: Request): Promise<Response> => {
 
   return new Response(JSON.stringify({ ok: true, processed: documents?.length ?? 0 }), {
     status: 200,
-    headers: { "Content-Type": "application/json" },
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
   });
 });
