@@ -18,10 +18,18 @@
 import "@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
-const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-const WEBHOOK_SHARED_SECRET = Deno.env.get("WEBHOOK_SHARED_SECRET")!;
-const GEMINI_API_KEY = Deno.env.get("GEMINI_API_KEY")!;
+function requireEnv(name: string): string {
+  const value = Deno.env.get(name);
+  if (!value) {
+    throw new Error(`${name} is not set -- this function cannot start without it`);
+  }
+  return value;
+}
+
+const SUPABASE_URL = requireEnv("SUPABASE_URL");
+const SERVICE_ROLE_KEY = requireEnv("SUPABASE_SERVICE_ROLE_KEY");
+const WEBHOOK_SHARED_SECRET = requireEnv("WEBHOOK_SHARED_SECRET");
+const GEMINI_API_KEY = requireEnv("GEMINI_API_KEY");
 
 const supabase = createClient(SUPABASE_URL, SERVICE_ROLE_KEY);
 
