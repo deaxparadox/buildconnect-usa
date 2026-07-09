@@ -133,7 +133,7 @@ There are three separate axes of "role" here, and it matters which one you mean 
 | Level | Who | Restrictions |
 |---|---|---|
 | `anon` (signed out) | Anyone browsing without an account | Reads safe/public fields only (company name, city, trades, verified badge, etc.) via `contractor_profiles_public` + column grants. **Cannot** read phone/email/license/license_state. Cannot write anything. |
-| `authenticated` (any signed-in user) | Any logged-in account, regardless of professional category | Full read/write on **their own** `contractor_profiles` row, except the three protected columns below. Can read others' safe fields (directory browsing) but **not** their phone/email/license — revoked at the column-grant level, no exceptions. **Cannot** self-set `verification_status`, `membership_tier`, or `featured` — a DB trigger blocks it on both insert and update. |
+| `authenticated` (any signed-in user) | Any logged-in account, regardless of professional category | Full read/write on **their own** `contractor_profiles` row, except the three protected columns below. Can read others' safe fields (directory browsing) but **not** their phone/email/license directly — revoked at the column-grant level. **One controlled exception**: messaging's `get_shared_contact_info()` RPC (§7) exposes another contractor's phone/email, but only once that specific person has independently clicked "Share my contact info" themselves — never automatic, never triggerable by the requester. **Cannot** self-set `verification_status`, `membership_tier`, or `featured` — a DB trigger blocks it on both insert and update. |
 | `service_role` | Never exposed to the browser — server-only (Edge Functions, Stripe webhook when built) | Bypasses RLS entirely. Reserved for privileged server-side operations. |
 
 ### App-level "professional category" (`user_roles.role`, one per account)
@@ -153,7 +153,7 @@ There are three separate axes of "role" here, and it matters which one you mean 
 
 Per this project's convention (no automated test suite — `CLAUDE.md`), testing means clicking through at each access level from the Roles section above. For each ✅ flow above, periodically re-verify as:
 - **Signed-out** (`anon`)
-- **Signed-in, unverified, free tier** — the default state for any new signup today
+- **Signed-in, unverified, free tier** — the default state for any new signup today. Note: messaging (§7) has no verification or tier gate at all — any two signed-in accounts at this level can already message each other and reveal contact info, unlike every other flow in this section which is scoped by access level.
 - **Signed-in, verified** — now reachable through the real product flow: upload documents on `/dashboard/verification`, submit, then an admin approves at `/admin/verification` (no longer only reachable via a manual DB update)
 - **Admin** — sign in as `search-rpc-test-admin@rahul-test-buildconnect.dev` (see `TODO.md` cleanup note — this is throwaway test data, not a real account) and use `/admin/verification`
 
