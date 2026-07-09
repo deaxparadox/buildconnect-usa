@@ -22,6 +22,7 @@ import { Route as AdminVerificationIndexRouteImport } from './routes/admin/verif
 import { Route as AuthenticatedDashboardIndexRouteImport } from './routes/_authenticated/dashboard/index'
 import { Route as AdminVerificationContractorIdRouteImport } from './routes/admin/verification/$contractorId'
 import { Route as AuthenticatedDashboardVerificationRouteImport } from './routes/_authenticated/dashboard/verification'
+import { Route as AuthenticatedDashboardMessagesIndexRouteImport } from './routes/_authenticated/dashboard/messages/index'
 
 const ReferralsRoute = ReferralsRouteImport.update({
   id: '/referrals',
@@ -90,6 +91,12 @@ const AuthenticatedDashboardVerificationRoute =
     path: '/dashboard/verification',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedDashboardMessagesIndexRoute =
+  AuthenticatedDashboardMessagesIndexRouteImport.update({
+    id: '/dashboard/messages/',
+    path: '/dashboard/messages/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -104,6 +111,7 @@ export interface FileRoutesByFullPath {
   '/admin/verification/$contractorId': typeof AdminVerificationContractorIdRoute
   '/dashboard/': typeof AuthenticatedDashboardIndexRoute
   '/admin/verification/': typeof AdminVerificationIndexRoute
+  '/dashboard/messages/': typeof AuthenticatedDashboardMessagesIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -118,6 +126,7 @@ export interface FileRoutesByTo {
   '/admin/verification/$contractorId': typeof AdminVerificationContractorIdRoute
   '/dashboard': typeof AuthenticatedDashboardIndexRoute
   '/admin/verification': typeof AdminVerificationIndexRoute
+  '/dashboard/messages': typeof AuthenticatedDashboardMessagesIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -134,6 +143,7 @@ export interface FileRoutesById {
   '/admin/verification/$contractorId': typeof AdminVerificationContractorIdRoute
   '/_authenticated/dashboard/': typeof AuthenticatedDashboardIndexRoute
   '/admin/verification/': typeof AdminVerificationIndexRoute
+  '/_authenticated/dashboard/messages/': typeof AuthenticatedDashboardMessagesIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -150,6 +160,7 @@ export interface FileRouteTypes {
     | '/admin/verification/$contractorId'
     | '/dashboard/'
     | '/admin/verification/'
+    | '/dashboard/messages/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -164,6 +175,7 @@ export interface FileRouteTypes {
     | '/admin/verification/$contractorId'
     | '/dashboard'
     | '/admin/verification'
+    | '/dashboard/messages'
   id:
     | '__root__'
     | '/'
@@ -179,6 +191,7 @@ export interface FileRouteTypes {
     | '/admin/verification/$contractorId'
     | '/_authenticated/dashboard/'
     | '/admin/verification/'
+    | '/_authenticated/dashboard/messages/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -286,18 +299,28 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedDashboardVerificationRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/dashboard/messages/': {
+      id: '/_authenticated/dashboard/messages/'
+      path: '/dashboard/messages'
+      fullPath: '/dashboard/messages/'
+      preLoaderRoute: typeof AuthenticatedDashboardMessagesIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
   }
 }
 
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedDashboardVerificationRoute: typeof AuthenticatedDashboardVerificationRoute
   AuthenticatedDashboardIndexRoute: typeof AuthenticatedDashboardIndexRoute
+  AuthenticatedDashboardMessagesIndexRoute: typeof AuthenticatedDashboardMessagesIndexRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedDashboardVerificationRoute:
     AuthenticatedDashboardVerificationRoute,
   AuthenticatedDashboardIndexRoute: AuthenticatedDashboardIndexRoute,
+  AuthenticatedDashboardMessagesIndexRoute:
+    AuthenticatedDashboardMessagesIndexRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =
