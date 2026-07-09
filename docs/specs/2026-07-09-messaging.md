@@ -112,7 +112,7 @@ Chosen over Supabase's Broadcast mechanism because Broadcast is recommended for 
 
 - **Simultaneous conversation-start race:** handled by `get_or_create_conversation()`'s `on conflict do nothing` + re-select (see RPCs above) — genuinely race-safe, not just ordering-based.
 - **Empty/whitespace-only message:** rejected client-side and by the DB `check` constraint.
-- **Failed send (network error):** optimistic UI — message renders immediately in a "sending…" state, flips to a visible error/retry state on failure, never silently disappears.
+- **Failed send (network error):** a toast error surfaces and the draft text is preserved in the compose box for retry — never silently cleared or lost. On success the draft clears and the sent message appears once the insert round-trips (via query refetch, reinforced by the same realtime subscription). This is a simpler pattern than true per-message optimistic rendering with individual retry state, chosen deliberately for consistency with how every other form in this app already handles submission (admin approve/reject, profile save) — not an oversight.
 
 ## Testing approach
 
