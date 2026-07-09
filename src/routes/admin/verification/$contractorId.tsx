@@ -38,7 +38,19 @@ function docLabel(filePath: string) {
   return dashIndex === -1 ? basename : basename.slice(dashIndex + 1);
 }
 
-function DocumentRow({ docType, filePath }: { docType: DocType; filePath: string }) {
+function DocumentRow({
+  docType,
+  filePath,
+  aiResult,
+  onReRun,
+  reRunning,
+}: {
+  docType: DocType;
+  filePath: string;
+  aiResult: { status: string; extracted: Record<string, unknown> | null; flags: string[]; error_message: string | null } | undefined;
+  onReRun: () => void;
+  reRunning: boolean;
+}) {
   const { data: signedUrl } = useQuery({
     queryKey: ["signed_url", filePath],
     queryFn: async () => {
@@ -64,6 +76,46 @@ function DocumentRow({ docType, filePath }: { docType: DocType; filePath: string
           View document <ExternalLink className="ml-1 h-3 w-3" />
         </a>
       )}
+      <div className="mt-3 border-t border-border pt-3 text-xs">
+        {/* admin_get_verification_detail's ai_results aggregation can surface "no
+            result yet" as either SQL null (zero verification_documents rows) or a
+            non-null stub object with every field null (documents exist, left join
+            lateral produced a row, but no verification_document_ai_results row
+            exists yet) -- checking !aiResult alone only catches the first shape.
+            Checking !aiResult?.status catches both, since status is null in the
+            stub case and a real value ("done"/"failed") once the Edge Function
+            has actually written a result. Found during Task 3's review. */}
+        {!aiResult?.status && (
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-muted-foreground">AI check in progress…</span>
+            <Button size="sm" variant="outline" disabled={reRunning} onClick={onReRun}>
+              {reRunning && <Loader2 className="mr-1 h-3 w-3 animate-spin" />} Re-run AI check
+            </Button>
+          </div>
+        )}
+        {aiResult?.status === "failed" && (
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-destructive">AI check failed: {aiResult.error_message}</span>
+            <Button size="sm" variant="outline" disabled={reRunning} onClick={onReRun}>
+              {reRunning && <Loader2 className="mr-1 h-3 w-3 animate-spin" />} Re-run AI check
+            </Button>
+          </div>
+        )}
+        {aiResult?.status === "done" && (
+          <div>
+            {aiResult.flags.length > 0 && (
+              <p className="font-medium text-destructive">
+                Flags: {aiResult.flags.join(", ")}
+              </p>
+            )}
+            {aiResult.extracted && (
+              <p className="mt-1 text-muted-foreground">
+                Extracted: {JSON.stringify(aiResult.extracted)}
+              </p>
+            )}
+          </div>
+        )}
+      </div>
     </div>
   );
 }
@@ -75,6 +127,23 @@ function AdminVerificationDetail() {
   const [rejecting, setRejecting] = useState(false);
   const [reason, setReason] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [reRunningDocType, setReRunningDocType] = useState<string | null>(null);
+
+  async function handleReRunAiCheck() {
+    setReRunningDocType("all");
+    try {
+      const { error } = await supabase.functions.invoke("verify-documents-ai", {
+        body: { contractor_id: contractorId },
+      });
+      if (error) throw error;
+      toast.success("AI check re-run started");
+      setTimeout(() => qc.invalidateQueries({ queryKey: ["admin_verification_detail", contractorId] }), 3000);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Re-run failed");
+    } finally {
+      setReRunningDocType(null);
+    }
+  }
 
   const { data: detail, isLoading: loadingDetail } = useQuery({
     queryKey: ["admin_verification_detail", contractorId],
@@ -90,6 +159,13 @@ function AdminVerificationDetail() {
         license_state: string | null;
         verification_status: "unverified" | "pending" | "verified" | "rejected";
         rejection_reason: string | null;
+        ai_results: Record<string, {
+          status: "queued" | "running" | "done" | "failed";
+          extracted: Record<string, unknown> | null;
+          flags: string[];
+          error_message: string | null;
+          checked_at: string | null;
+        }> | null;
       } | undefined;
     },
   });
@@ -184,7 +260,16 @@ function AdminVerificationDetail() {
         {(documents ?? []).length === 0 ? (
           <p className="text-muted-foreground">No documents uploaded.</p>
         ) : (
-          (documents ?? []).map((doc) => <DocumentRow key={doc.doc_type} docType={doc.doc_type} filePath={doc.file_path} />)
+          (documents ?? []).map((doc) => (
+            <DocumentRow
+              key={doc.doc_type}
+              docType={doc.doc_type}
+              filePath={doc.file_path}
+              aiResult={detail.ai_results?.[doc.doc_type]}
+              onReRun={handleReRunAiCheck}
+              reRunning={reRunningDocType === "all"}
+            />
+          ))
         )}
       </div>
 
