@@ -151,15 +151,7 @@ function MessagesInbox() {
             return (
               <Link
                 key={conv.id}
-                // @ts-expect-error -- /dashboard/messages/$conversationId is Task 6's
-                // thread route, not created yet, so it isn't in the generated route
-                // tree (src/routeTree.gen.ts) this Link's `to` is checked against.
-                // Remove this suppression (and the one on `params` below) once Task 6
-                // lands -- if it's not removed, that route's real absence would be a
-                // silent 404 at runtime instead of a caught type error.
                 to="/dashboard/messages/$conversationId"
-                // @ts-expect-error -- same forward-reference as `to` above; `params`
-                // is typechecked against the same not-yet-generated route entry.
                 params={{ conversationId: conv.id }}
                 className="flex items-center gap-4 border border-border bg-card p-4 hover:bg-accent"
               >

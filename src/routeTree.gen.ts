@@ -23,6 +23,7 @@ import { Route as AuthenticatedDashboardIndexRouteImport } from './routes/_authe
 import { Route as AdminVerificationContractorIdRouteImport } from './routes/admin/verification/$contractorId'
 import { Route as AuthenticatedDashboardVerificationRouteImport } from './routes/_authenticated/dashboard/verification'
 import { Route as AuthenticatedDashboardMessagesIndexRouteImport } from './routes/_authenticated/dashboard/messages/index'
+import { Route as AuthenticatedDashboardMessagesConversationIdRouteImport } from './routes/_authenticated/dashboard/messages/$conversationId'
 
 const ReferralsRoute = ReferralsRouteImport.update({
   id: '/referrals',
@@ -97,6 +98,12 @@ const AuthenticatedDashboardMessagesIndexRoute =
     path: '/dashboard/messages/',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedDashboardMessagesConversationIdRoute =
+  AuthenticatedDashboardMessagesConversationIdRouteImport.update({
+    id: '/dashboard/messages/$conversationId',
+    path: '/dashboard/messages/$conversationId',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -111,6 +118,7 @@ export interface FileRoutesByFullPath {
   '/admin/verification/$contractorId': typeof AdminVerificationContractorIdRoute
   '/dashboard/': typeof AuthenticatedDashboardIndexRoute
   '/admin/verification/': typeof AdminVerificationIndexRoute
+  '/dashboard/messages/$conversationId': typeof AuthenticatedDashboardMessagesConversationIdRoute
   '/dashboard/messages/': typeof AuthenticatedDashboardMessagesIndexRoute
 }
 export interface FileRoutesByTo {
@@ -126,6 +134,7 @@ export interface FileRoutesByTo {
   '/admin/verification/$contractorId': typeof AdminVerificationContractorIdRoute
   '/dashboard': typeof AuthenticatedDashboardIndexRoute
   '/admin/verification': typeof AdminVerificationIndexRoute
+  '/dashboard/messages/$conversationId': typeof AuthenticatedDashboardMessagesConversationIdRoute
   '/dashboard/messages': typeof AuthenticatedDashboardMessagesIndexRoute
 }
 export interface FileRoutesById {
@@ -143,6 +152,7 @@ export interface FileRoutesById {
   '/admin/verification/$contractorId': typeof AdminVerificationContractorIdRoute
   '/_authenticated/dashboard/': typeof AuthenticatedDashboardIndexRoute
   '/admin/verification/': typeof AdminVerificationIndexRoute
+  '/_authenticated/dashboard/messages/$conversationId': typeof AuthenticatedDashboardMessagesConversationIdRoute
   '/_authenticated/dashboard/messages/': typeof AuthenticatedDashboardMessagesIndexRoute
 }
 export interface FileRouteTypes {
@@ -160,6 +170,7 @@ export interface FileRouteTypes {
     | '/admin/verification/$contractorId'
     | '/dashboard/'
     | '/admin/verification/'
+    | '/dashboard/messages/$conversationId'
     | '/dashboard/messages/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -175,6 +186,7 @@ export interface FileRouteTypes {
     | '/admin/verification/$contractorId'
     | '/dashboard'
     | '/admin/verification'
+    | '/dashboard/messages/$conversationId'
     | '/dashboard/messages'
   id:
     | '__root__'
@@ -191,6 +203,7 @@ export interface FileRouteTypes {
     | '/admin/verification/$contractorId'
     | '/_authenticated/dashboard/'
     | '/admin/verification/'
+    | '/_authenticated/dashboard/messages/$conversationId'
     | '/_authenticated/dashboard/messages/'
   fileRoutesById: FileRoutesById
 }
@@ -306,12 +319,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedDashboardMessagesIndexRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/dashboard/messages/$conversationId': {
+      id: '/_authenticated/dashboard/messages/$conversationId'
+      path: '/dashboard/messages/$conversationId'
+      fullPath: '/dashboard/messages/$conversationId'
+      preLoaderRoute: typeof AuthenticatedDashboardMessagesConversationIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
   }
 }
 
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedDashboardVerificationRoute: typeof AuthenticatedDashboardVerificationRoute
   AuthenticatedDashboardIndexRoute: typeof AuthenticatedDashboardIndexRoute
+  AuthenticatedDashboardMessagesConversationIdRoute: typeof AuthenticatedDashboardMessagesConversationIdRoute
   AuthenticatedDashboardMessagesIndexRoute: typeof AuthenticatedDashboardMessagesIndexRoute
 }
 
@@ -319,6 +340,8 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedDashboardVerificationRoute:
     AuthenticatedDashboardVerificationRoute,
   AuthenticatedDashboardIndexRoute: AuthenticatedDashboardIndexRoute,
+  AuthenticatedDashboardMessagesConversationIdRoute:
+    AuthenticatedDashboardMessagesConversationIdRoute,
   AuthenticatedDashboardMessagesIndexRoute:
     AuthenticatedDashboardMessagesIndexRoute,
 }
