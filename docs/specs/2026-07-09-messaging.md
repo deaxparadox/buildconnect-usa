@@ -59,23 +59,27 @@ create index on public.messages (conversation_id, created_at);
 
 ## RLS (the actual security boundary)
 
+**Critical rule underlying everything below: RLS gates rows, not columns.** A Postgres `UPDATE` policy with no explicit `WITH CHECK` reuses its `USING` clause for both — and neither clause can express "this role may write column X but not column Y" on a row it's otherwise permitted to touch. Only a column-level `GRANT`/`REVOKE` can do that. This is the exact bug class that already bit `contractor_profiles` (the PII fix), and it recurs here: a row-level-only policy on `conversations`/`messages` would let a participant rewrite *any* column on a row they're allowed to update — including `user_a_id`/`user_b_id` (reassigning the conversation to a stranger, leaking the whole thread) or another sender's `body` (silently rewriting what they said, under cover of "marking as read"). Every `UPDATE` policy below is paired with a column-scoped grant for exactly this reason.
+
 **`conversations`:**
-- `SELECT`/`UPDATE`: `auth.uid() = user_a_id OR auth.uid() = user_b_id`. No admin policy — admins get no special access to this table at all.
-- `INSERT`: only via `get_or_create_conversation()` (see below), not directly — a direct client insert would need to independently prove ordering/uniqueness invariants the RPC already handles.
-- The contact-share-column trigger enforces that `UPDATE`s changing `contact_shared_by_a_at` require `auth.uid() = user_a_id` (and symmetrically for `_b_at`) — a user cannot mark the *other* side's info as shared.
+- `SELECT`: `auth.uid() = user_a_id OR auth.uid() = user_b_id`. No admin policy — admins get no special access to this table at all.
+- `UPDATE`: row-level policy is the same participant check, but `authenticated`'s table-level `UPDATE` grant is revoked and replaced with a column-scoped grant covering *only* `contact_shared_by_a_at, contact_shared_by_b_at`: `REVOKE UPDATE ON conversations FROM authenticated; GRANT UPDATE (contact_shared_by_a_at, contact_shared_by_b_at) ON conversations TO authenticated;`. A participant physically cannot touch `user_a_id`/`user_b_id`/`last_message_at`/`created_at` via any client-issued `UPDATE`, regardless of what the row-level policy would otherwise permit. The ownership trigger (only set your *own* side's timestamp, never the other's) still applies on top of this.
+- `INSERT`: no policy, and no `INSERT` grant to `authenticated` at all — only `get_or_create_conversation()` (a `SECURITY DEFINER` RPC running as the table owner) can create rows. Spelled out explicitly in the migration's comments so a later "helpful" `INSERT` policy doesn't silently reopen direct creation and bypass the pair-ordering/dedup logic inside the RPC.
 
 **`messages`:**
 - `SELECT`: only if the caller is a participant in the parent conversation — checked via a subquery against `conversations` (one hop, not a join table, matching the "Approach B" schema shape): `EXISTS (SELECT 1 FROM conversations WHERE id = messages.conversation_id AND (user_a_id = auth.uid() OR user_b_id = auth.uid()))`.
 - `INSERT`: `sender_id = auth.uid()` AND the same participant check as above.
-- `UPDATE` (marking as read): only the recipient — `auth.uid() != sender_id` AND the same participant check. A sender cannot mark their own sent message as read (that would defeat the read-receipt's meaning).
+- `UPDATE` (marking as read): row-level policy is `auth.uid() != sender_id` AND the same participant check (a sender cannot mark their own message read — that would defeat the read receipt's meaning) — but same column-grant treatment as `conversations`: `REVOKE UPDATE ON messages FROM authenticated; GRANT UPDATE (read_at) ON messages TO authenticated;`. A recipient marking a message read physically cannot touch `body` (or any other column) in that same statement.
 
-Realtime (Postgres Changes) subscriptions on both tables inherit these same RLS policies automatically — no separate access-control layer needed for the live feed.
+Realtime (Postgres Changes) subscriptions on both tables inherit these same RLS policies automatically once enabled — confirmed against current Supabase docs that RLS enforcement for Postgres Changes is automatic, not a separate opt-in. There is a real, separate step required, though: each table must be explicitly added to the `supabase_realtime` publication (`alter publication supabase_realtime add table conversations, messages;`) or no realtime events fire for anyone, regardless of RLS — this is a "messaging won't feel live" functionality gap if forgotten, not a security hole, but it's an easy step to miss and must be in the migration, not left as a manual dashboard click.
 
 ## RPCs
 
 ### `get_or_create_conversation(other_user_id uuid) returns uuid`
 
-Looks up the existing conversation for the normalized `(auth.uid(), other_user_id)` pair (ordering them correctly regardless of who's "a" and who's "b"); creates one if it doesn't exist. `SECURITY DEFINER` so it can perform the ordered insert without the client needing to reason about ordering itself. Avoids a race where both people click "Message" on each other simultaneously and create two conversations for the same pair.
+Normalizes `(auth.uid(), other_user_id)` into ordered `(user_a_id, user_b_id)`, then performs `insert into conversations (user_a_id, user_b_id) values (...) on conflict (user_a_id, user_b_id) do nothing`, followed by a `select id from conversations where user_a_id = ... and user_b_id = ...` to fetch the row regardless of whether this call's insert succeeded or a concurrent call's did. This is genuinely race-safe — a naive "select, then insert if not found" has a TOCTOU window where two simultaneous calls can both miss the select and one throws on the unique constraint; `on conflict do nothing` + re-select closes that window. `SECURITY DEFINER` so it can perform the ordered insert without the client needing to reason about ordering itself.
+
+Guards before attempting the upsert: reject `other_user_id = auth.uid()` with a clear "can't message yourself" error (rather than letting it fall through to the `user_a_id < user_b_id` check constraint's generic violation error), and reject a nonexistent `other_user_id` with a clear "contractor not found" error (the `profiles` foreign key would also catch this, but a clean error here beats a raw FK-violation message).
 
 ### `get_shared_contact_info(target_conversation_id uuid) returns table(phone text, email text)`
 
@@ -106,13 +110,20 @@ Chosen over Supabase's Broadcast mechanism because Broadcast is recommended for 
 
 ## Error handling
 
-- **Simultaneous conversation-start race:** handled by `get_or_create_conversation()`'s look-up-or-create logic.
+- **Simultaneous conversation-start race:** handled by `get_or_create_conversation()`'s `on conflict do nothing` + re-select (see RPCs above) — genuinely race-safe, not just ordering-based.
 - **Empty/whitespace-only message:** rejected client-side and by the DB `check` constraint.
 - **Failed send (network error):** optimistic UI — message renders immediately in a "sending…" state, flips to a visible error/retry state on failure, never silently disappears.
 
 ## Testing approach
 
-Consistent with this project's established method (no automated test suite): hostile-client scripting (confirm user A cannot read/write user B's conversation or messages via direct API calls, confirm `get_shared_contact_info()` returns nothing until the other side has actually shared, confirm a user cannot mark their own sent message as read or set the other side's contact-share column) plus a real browser walkthrough (two contractors message each other, read receipts and unread badges update live, contact-info share works independently in each direction, inbox list updates live on a new incoming conversation).
+Consistent with this project's established method (no automated test suite): hostile-client scripting plus a real browser walkthrough. The hostile-client pass must specifically include, not just the obvious cross-user read/write checks:
+- Attempt `UPDATE conversations SET user_b_id = <third-party-id>` as a real participant — expect a permission-denied error (column-grant rejection), not a silent success.
+- Attempt `UPDATE messages SET body = '...'` as the recipient while marking a message read — expect a permission-denied error on `body` specifically, confirming the column grant, not just the row-level policy.
+- Confirm a user cannot mark their own sent message as read, or set the *other* side's `contact_shared_by_*_at`.
+- Confirm `get_shared_contact_info()` returns no rows until the other side has actually shared.
+- Confirm `get_or_create_conversation(auth.uid())` (messaging yourself) is rejected cleanly.
+
+Plus a real browser walkthrough: two contractors message each other, read receipts and unread badges update live, contact-info share works independently in each direction, inbox list updates live on a new incoming conversation.
 
 ## Out of scope (explicitly deferred)
 
@@ -120,3 +131,6 @@ Consistent with this project's established method (no automated test suite): hos
 - **Connection-request gate before messaging is allowed.** Can be added later as a pending/accepted state in front of message-sending, without changing the underlying `conversations`/`messages` shape.
 - **Time-limited contact-info visibility** (e.g. "shared info expires after 30 days, must re-share"). Not needed now; the live-read design (`get_shared_contact_info()` always reflecting current data) makes this a small addition later — an expiry timestamp check in the RPC — not a redesign.
 - **Membership-tier gating of who can message whom or see the directory.** Deferred to the upcoming Stripe memberships sub-project, once both directory access and messaging exist to actually gate.
+- **Block/report and abuse handling.** Open messaging with no way to block or report a contractor is a real harassment vector once real users are on the platform. Acceptable to ship without for an initial V1 test, but this should go on the iteration list explicitly, not be silently absent — likely one of the first things Melvin asks for once real usage starts.
+- **Rate-limiting on conversation/message creation.** No spam protection in V1 (relying on messaging likely being paywalled once Stripe lands as a natural deterrent — see the sequencing note above). Worth revisiting if abuse shows up before Stripe ships.
+- **Editing or unsending a sent message.** Not built, and intentionally so for V1 (simpler moderation/audit story) — not an oversight.
