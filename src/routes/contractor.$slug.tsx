@@ -1,6 +1,8 @@
-import { createFileRoute, notFound, Link } from "@tanstack/react-router";
+import { useState } from "react";
+import { createFileRoute, notFound, Link, useNavigate } from "@tanstack/react-router";
 import { useSuspenseQuery, queryOptions } from "@tanstack/react-query";
-import { BadgeCheck, Globe, MapPin, Instagram, Facebook, Linkedin, Lock } from "lucide-react";
+import { BadgeCheck, Globe, MapPin, Instagram, Facebook, Linkedin, Lock, Loader2 } from "lucide-react";
+import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -23,10 +25,10 @@ const contractorQuery = (slug: string) =>
     },
   });
 
-// Raw contact fields (phone/email/license) have no controlled reveal path
-// yet — that's messaging, landing in V1 Week 2. Nobody but the owner/admin
-// can read them (see the security-fixes migration), so there's nothing to
-// query here for a visitor; the UI below just says so honestly.
+// Raw contact fields (phone/email/license) have no direct reveal path.
+// Nobody but the owner/admin can read them (see the security-fixes
+// migration) — a signed-in visitor reaches the contractor via messaging
+// (get_or_create_conversation) instead of ever seeing phone/email here.
 
 export const Route = createFileRoute("/contractor/$slug")({
   loader: ({ context, params }) => context.queryClient.ensureQueryData(contractorQuery(params.slug)),
@@ -62,8 +64,25 @@ function ContractorPage() {
   const { data: c } = useSuspenseQuery(contractorQuery(slug));
   const { user } = useAuth();
   const { data: cities } = useCities();
+  const navigate = useNavigate();
+  const [messaging, setMessaging] = useState(false);
   const cityName = cities?.find((city) => city.id === c.city_id)?.name;
   const trades = (c.contractor_trades ?? []).map((t: any) => t.trades).filter(Boolean);
+
+  async function handleMessage() {
+    setMessaging(true);
+    try {
+      const { data, error } = await (supabase as any).rpc("get_or_create_conversation", {
+        other_user_id: c.user_id,
+      });
+      if (error) throw error;
+      navigate({ to: "/dashboard/messages/$conversationId", params: { conversationId: data } });
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to start conversation");
+    } finally {
+      setMessaging(false);
+    }
+  }
 
   return (
     <div className="bg-background">
@@ -139,7 +158,15 @@ function ContractorPage() {
                 <li className="flex items-center gap-2"><Globe className="h-4 w-4 text-muted-foreground" /><a className="underline" href={c.website} target="_blank" rel="noreferrer">Website</a></li>
               )}
               {user ? (
-                <li className="text-muted-foreground">Contact details are shared once you're connected — messaging is launching soon.</li>
+                user.id === c.user_id ? (
+                  <li className="text-muted-foreground">This is your own profile.</li>
+                ) : (
+                  <li>
+                    <Button size="sm" onClick={() => handleMessage()} disabled={messaging}>
+                      {messaging && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} Message
+                    </Button>
+                  </li>
+                )
               ) : (
                 <li className="flex items-center gap-2 text-muted-foreground"><Lock className="h-4 w-4" /><Link to="/auth" className="underline">Sign in</Link> to see phone & email</li>
               )}

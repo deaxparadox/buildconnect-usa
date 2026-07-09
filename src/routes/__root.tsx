@@ -15,6 +15,7 @@ import { Menu, X, HardHat } from "lucide-react";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { useAuth } from "@/hooks/use-auth";
+import { useTotalUnreadCount } from "@/hooks/use-unread-count";
 import { supabase } from "@/integrations/supabase/client";
 import { Toaster } from "@/components/ui/sonner";
 
@@ -132,6 +133,7 @@ function RootShell({ children }: { children: ReactNode }) {
 function SiteHeader() {
   const [open, setOpen] = useState(false);
   const { user } = useAuth();
+  const { count: unreadCount } = useTotalUnreadCount();
   const navigate = useNavigate();
   const qc = useQueryClient();
   const links = [
@@ -185,6 +187,17 @@ function SiteHeader() {
                 className="text-sm font-medium text-foreground/80 hover:text-foreground"
               >
                 Dashboard
+              </Link>
+              <Link
+                to="/dashboard/messages"
+                className="relative text-sm font-medium text-foreground/80 hover:text-foreground"
+              >
+                Messages
+                {unreadCount > 0 && (
+                  <span className="absolute -right-3 -top-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-gold px-1 text-[10px] font-bold text-gold-foreground">
+                    {unreadCount}
+                  </span>
+                )}
               </Link>
               <button
                 onClick={handleSignOut}
@@ -243,6 +256,18 @@ function SiteHeader() {
                     className="flex-1 border border-border px-4 py-2 text-center text-sm font-medium"
                   >
                     Dashboard
+                  </Link>
+                  <Link
+                    to="/dashboard/messages"
+                    onClick={() => setOpen(false)}
+                    className="relative flex-1 border border-border px-4 py-2 text-center text-sm font-medium"
+                  >
+                    Messages
+                    {unreadCount > 0 && (
+                      <span className="absolute -right-1 -top-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-gold px-1 text-[10px] font-bold text-gold-foreground">
+                        {unreadCount}
+                      </span>
+                    )}
                   </Link>
                   <button
                     onClick={() => { handleSignOut(); setOpen(false); }}
