@@ -158,7 +158,8 @@ const DOC_TYPE_TO_LABEL: Record<string, string> = {
 };
 
 function normalizeLicenseNumber(value: string): string {
-  return value.trim().replace(/[^a-zA-Z0-9]/g, "").toUpperCase();
+  const stripped = value.trim().replace(/[^a-zA-Z0-9]/g, "").toUpperCase();
+  return stripped.replace(/^CSLB/, "");
 }
 
 async function processDocument(
