@@ -87,7 +87,7 @@ Keep this updated as flows land or change — when a flow moves from ❌/🚧 to
 | Membership gates access/messaging/visibility | ❌ | — | Depends on Stripe integration above. |
 | `/pricing` page | ❌ | `pricing.tsx` | Placeholder stub (~26 lines), no real content or functionality. |
 
-## 7. Messaging (done, browser-verified end to end; on `feature/messaging`, not yet merged to `master`)
+## 7. Messaging (done, browser-verified end to end, merged to `master`)
 
 | Flow | Status | Where | Notes |
 |---|---|---|---|
