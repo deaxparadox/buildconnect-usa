@@ -19,14 +19,24 @@ Per the amendments section in `docs/V1-DECISIONS-AND-SCOPE.md`:
 ## Data model
 
 Two new nullable columns on `contractor_profiles`:
-- `stripe_customer_id text` — set once a contractor starts checkout (or resolves an existing Stripe Customer).
-- `stripe_subscription_id text` — set once a subscription exists; the webhook's anchor for mapping a `customer.subscription.*` event back to a contractor.
+- `stripe_customer_id text unique` — set once a contractor starts checkout (or resolves an existing Stripe Customer). `UNIQUE` so one Stripe customer can never map to two contractor rows.
+- `stripe_subscription_id text` — set once a subscription exists; the webhook's primary anchor for mapping a `customer.subscription.*` event back to a contractor.
+
+**Security review finding, hard requirement:** both columns must be as locked-down as `membership_tier` — **not** added to `authenticated`'s column-grant allowlist on `contractor_profiles`, writable only by `service_role`. If a contractor could `UPDATE` their own `stripe_customer_id` to point at a real paying customer's Stripe id, that customer's future subscription events would resolve to the attacker's row too — a tier-hijack vector. The migration must explicitly exclude these two columns from any `authenticated` `UPDATE`/`INSERT` grant.
 
 `membership_tier` (`'free' | 'pro' | 'elite'`) already exists and is unchanged in shape — only how it gets written changes (see "Tier sync" below).
 
-## Directory gate (`search_contractors` RPC)
+## Directory gate — data layer, not just the RPC layer
 
-A constant flag at the top of the function:
+**Security review finding, blocking:** an earlier draft of this spec gated `search_contractors` (the RPC) but left `contractor_profiles_public` (the view it reads from) directly `SELECT`-granted to `anon, authenticated` with no tier check — a client can bypass the RPC entirely with `supabase.from('contractor_profiles_public').select('*')` and get the whole directory ungated. Gating the RPC alone is not a real gate; the fix has to close the underlying data access, not just add a checked front door next to an unlocked one.
+
+This also forces a decision the earlier draft glossed over: does "members-only" gate an individual contractor's own profile page (reached via a direct link), or only the aggregate browse/search? **Resolved: individual profile pages stay reachable via direct link, ungated — only the aggregate browse/search is tier-gated.** Melvin's words were specifically "browse/search the directory," and "Free gets a listed profile" only means something if that listing is actually viewable by someone who already has the link (business card, social post, referral) — gating individual pages too would make a Free listing hollow.
+
+The fix, which closes the bypass regardless of the profile-page decision above:
+
+- **Revoke direct `SELECT` on `contractor_profiles_public` from `anon, authenticated` entirely.** No raw table/view access to directory data survives — every read goes through a definer RPC.
+- **`get_public_contractor_by_slug(target_slug text)`** — new, `SECURITY DEFINER`, `anon`-allowed, ungated. Returns exactly one contractor's public-safe row for `/contractor/$slug`. This can't be used to scrape the directory even though it's open to `anon`: it only ever returns one row for an exact, already-known slug — the vulnerability being closed was the *wildcard* `.select('*')` with no filter, not single-row lookups by a slug the caller must already have.
+- **`search_contractors` remains the sole aggregate path**, and is the only one that's tier-gated:
 
 ```sql
 directory_paid_only constant boolean := true; -- 2026-07-10 decision; flip to false to open the directory to all signed-in users, no other change needed
@@ -47,7 +57,7 @@ One added check: the **caller's own** `membership_tier` must be `pro`/`elite` to
 ### Checkout (`supabase/functions/create-checkout-session`)
 
 Authenticated-JWT-only (the caller's own session — this is invoked by our frontend on behalf of a signed-in user, not by Stripe, so no shared-secret/webhook-signature scheme is needed here). Steps:
-1. Resolve or create a Stripe Customer for the caller; persist `stripe_customer_id` if newly created.
+1. Resolve or create a Stripe Customer for the caller; persist `stripe_customer_id` if newly created. When creating, also set `metadata.user_id` = the caller's `auth.uid()` on the Customer object itself — a second, belt-and-suspenders lookup path so a `customer.subscription.*` event can still resolve to a user even if it arrives before `checkout.session.completed` has persisted `stripe_subscription_id` (real risk given Stripe's documented out-of-order delivery).
 2. Set `client_reference_id` = the caller's `auth.uid()` on the Checkout Session — this is how the webhook maps `checkout.session.completed` back to a BuildConnect user.
 3. Resolve the requested tier's Price via `lookup_key` (e.g. `pro_monthly`, `elite_monthly`) — never a hardcoded price ID.
 4. Create a subscription-mode Checkout Session, return the hosted URL for the frontend to redirect to.
@@ -65,7 +75,10 @@ Handles three events:
 - `customer.subscription.updated`
 - `customer.subscription.deleted`
 
-**For every subscription-related event, the handler re-fetches that subscription's current state directly from the Stripe API (`stripe.subscriptions.retrieve(...)`) rather than trusting the event payload's embedded status**, then maps status → tier (`active`/`trialing` → the purchased tier; anything else → `free`) and calls the sync RPC with that freshly-fetched state. This is the mitigation for Stripe's documented out-of-order/duplicate delivery behavior — a live re-fetch always reflects ground truth regardless of delivery order, closing the specific "a late `canceled` arriving after a fresh `active`" scenario that a naive "trust this event's payload" approach would not. Duplicate delivery of the *same* event is separately harmless, since re-fetching and setting the same tier twice is idempotent by construction — no event-ID tracking needed.
+**For every subscription-related event, the handler re-fetches that subscription's current state directly from the Stripe API (`stripe.subscriptions.retrieve(...)`) rather than trusting the event payload's embedded status**, then maps status → tier and calls the sync RPC with that freshly-fetched state:
+- `active`/`trialing` → the purchased tier.
+- `past_due` → **still the purchased tier (grace period)**, not an instant downgrade. A single failed card charge shouldn't lock out a paying member mid-cycle while Stripe's own dunning retries are still running — downgrading immediately on the first payment blip is a bad first impression for something that usually self-resolves. This is a product judgment call, flagged for Melvin to override if he wants stricter enforcement.
+- `canceled`/`unpaid`/`incomplete_expired` → `free`. This is the mitigation for Stripe's documented out-of-order/duplicate delivery behavior — a live re-fetch always reflects ground truth regardless of delivery order, closing the specific "a late `canceled` arriving after a fresh `active`" scenario that a naive "trust this event's payload" approach would not. Duplicate delivery of the *same* event is separately harmless, since re-fetching and setting the same tier twice is idempotent by construction — no event-ID tracking needed.
 
 ### `sync_membership_from_stripe(target_user_id uuid, new_tier membership_tier)` RPC
 
@@ -87,6 +100,7 @@ Before checkout can work, the Stripe test-mode account needs two Products (Pro, 
 - **`/pricing`** (currently a stub): real Free/Pro/Elite cards, paid tiers with an "Upgrade" button calling `create-checkout-session` and redirecting to the returned URL. Prices shown are explicitly placeholder amounts pending Melvin's final confirm.
 - **Dashboard**: a "Manage membership" section showing the current tier + a button opening the Customer Portal.
 - **`/contractors` directory**: signed-out or Free-tier visitors see an "Upgrade to browse the directory" prompt in place of search results, not a raw RPC error.
+- **`contractor.$slug.tsx`**: its existing query switches from a direct `contractor_profiles_public` select to `get_public_contractor_by_slug(target_slug)` — required once direct view access is revoked, and this page stays fully public/ungated per the profile-page decision above.
 - **Message button** (`contractor.$slug.tsx`): a Free-tier caller sees an "Upgrade to message contractors" prompt instead of attempting `get_or_create_conversation` and hitting a raw error toast.
 
 ## Error handling
@@ -96,7 +110,7 @@ Before checkout can work, the Stripe test-mode account needs two Products (Pro, 
 
 ## Testing approach
 
-Consistent with this project's established method (no automated test suite): hostile-client scripting — critically, confirming `authenticated` genuinely cannot call `sync_membership_from_stripe` directly (the exact self-grant risk the security review caught), plus confirming Free tier can reply to but not initiate a conversation, and cannot call `search_contractors` — plus Stripe CLI test-mode event triggers (`stripe trigger checkout.session.completed`, `stripe trigger customer.subscription.updated`, `stripe trigger customer.subscription.deleted`) for the webhook path, plus a real browser walkthrough: checkout with a Stripe test card end to end, confirm the tier updates and both gates (directory, messaging) lift correctly.
+Consistent with this project's established method (no automated test suite): hostile-client scripting — critically, confirming `authenticated` genuinely cannot call `sync_membership_from_stripe` directly (the exact self-grant risk the security review caught), confirming `authenticated`/`anon` cannot `UPDATE` a contractor's own `stripe_customer_id`/`stripe_subscription_id`, confirming direct `SELECT` on `contractor_profiles_public` is genuinely blocked for both roles (the bypass this spec's revision closes), confirming `get_public_contractor_by_slug` returns exactly one row for a known slug and cannot be used to enumerate the directory, plus confirming Free tier can reply to but not initiate a conversation, and cannot call `search_contractors` — plus Stripe CLI test-mode event triggers (`stripe trigger checkout.session.completed`, `stripe trigger customer.subscription.updated`, `stripe trigger customer.subscription.deleted`) for the webhook path, plus a real browser walkthrough: checkout with a Stripe test card end to end, confirm the tier updates and both gates (directory, messaging) lift correctly.
 
 ## Out of scope (explicitly deferred)
 
