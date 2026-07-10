@@ -1,0 +1,21 @@
+-- Fix for a Critical finding from Task 2's whole-fix review: the base-table
+-- lockdown (20260710100150) narrowed authenticated's SELECT grant on
+-- contractor_profiles to (id, user_id, company_name, slug, logo_url),
+-- which broke verification_documents' INSERT/UPDATE/DELETE RLS policies
+-- (20260707140000) -- they subquery contractor_profiles.verification_status
+-- directly, in the caller's own (authenticated) privilege context, with no
+-- SECURITY DEFINER wrapper. Postgres enforces column-level SELECT privilege
+-- on every column a policy expression references, so those policies now
+-- fail with "permission denied for column verification_status" regardless
+-- of row values -- breaking the contractor document-upload flow
+-- (src/routes/_authenticated/dashboard/verification.tsx's uploadDoc()).
+--
+-- Adding verification_status back to the grant does not reopen the
+-- directory-scrape bypass the lockdown closed: verification_status is
+-- already part of the public directory column set (readable via
+-- contractor_profiles_public / the RPCs by anyone), and the ROW-level
+-- policy restricting WHICH rows authenticated can read directly (own row,
+-- or a conversation partner's row) is completely unchanged -- only the
+-- column list grows.
+
+GRANT SELECT (verification_status) ON public.contractor_profiles TO authenticated;
