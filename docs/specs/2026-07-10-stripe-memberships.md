@@ -22,7 +22,7 @@ Two new nullable columns on `contractor_profiles`:
 - `stripe_customer_id text unique` — set once a contractor starts checkout (or resolves an existing Stripe Customer). `UNIQUE` so one Stripe customer can never map to two contractor rows.
 - `stripe_subscription_id text` — set once a subscription exists; the webhook's primary anchor for mapping a `customer.subscription.*` event back to a contractor.
 
-**Security review finding, hard requirement:** both columns must be as locked-down as `membership_tier` — **not** added to `authenticated`'s column-grant allowlist on `contractor_profiles`, writable only by `service_role`. If a contractor could `UPDATE` their own `stripe_customer_id` to point at a real paying customer's Stripe id, that customer's future subscription events would resolve to the attacker's row too — a tier-hijack vector. The migration must explicitly exclude these two columns from any `authenticated` `UPDATE`/`INSERT` grant.
+**Security review finding, hard requirement:** both columns must be as locked-down as `membership_tier` — **not** added to `authenticated`'s column-grant allowlist on `contractor_profiles` **at all, for either read or write**, service-role-only. Write exposure is the sharper risk (if a contractor could `UPDATE` their own `stripe_customer_id` to point at a real paying customer's Stripe id, that customer's future subscription events would resolve to the attacker's row too — a tier-hijack vector), but there's also no legitimate reason for a client to read these columns directly: `create-portal-session` resolves the caller's `stripe_customer_id` server-side (via their `auth.uid()` + service-role lookup), the frontend never needs it itself. The migration must explicitly exclude these two columns from any `authenticated` `SELECT`/`UPDATE`/`INSERT` grant.
 
 `membership_tier` (`'free' | 'pro' | 'elite'`) already exists and is unchanged in shape — only how it gets written changes (see "Tier sync" below).
 
@@ -75,10 +75,12 @@ Handles three events:
 - `customer.subscription.updated`
 - `customer.subscription.deleted`
 
-**For every subscription-related event, the handler re-fetches that subscription's current state directly from the Stripe API (`stripe.subscriptions.retrieve(...)`) rather than trusting the event payload's embedded status**, then maps status → tier and calls the sync RPC with that freshly-fetched state:
+**For every subscription-related event, the handler re-fetches that subscription's current state directly from the Stripe API (`stripe.subscriptions.retrieve(...)`) rather than trusting the event payload's embedded status.** This is the mitigation for Stripe's documented out-of-order/duplicate delivery behavior — a live re-fetch always reflects ground truth regardless of delivery order, closing the specific "a late `canceled` arriving after a fresh `active`" scenario that a naive "trust this event's payload" approach would not. Duplicate delivery of the *same* event is separately harmless, since re-fetching and setting the same tier twice is idempotent by construction — no event-ID tracking needed.
+
+The freshly-fetched status then maps to a tier:
 - `active`/`trialing` → the purchased tier.
 - `past_due` → **still the purchased tier (grace period)**, not an instant downgrade. A single failed card charge shouldn't lock out a paying member mid-cycle while Stripe's own dunning retries are still running — downgrading immediately on the first payment blip is a bad first impression for something that usually self-resolves. This is a product judgment call, flagged for Melvin to override if he wants stricter enforcement.
-- `canceled`/`unpaid`/`incomplete_expired` → `free`. This is the mitigation for Stripe's documented out-of-order/duplicate delivery behavior — a live re-fetch always reflects ground truth regardless of delivery order, closing the specific "a late `canceled` arriving after a fresh `active`" scenario that a naive "trust this event's payload" approach would not. Duplicate delivery of the *same* event is separately harmless, since re-fetching and setting the same tier twice is idempotent by construction — no event-ID tracking needed.
+- `canceled`/`unpaid`/`incomplete_expired` → `free`.
 
 ### `sync_membership_from_stripe(target_user_id uuid, new_tier membership_tier)` RPC
 
