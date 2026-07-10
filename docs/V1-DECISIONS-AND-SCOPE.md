@@ -18,6 +18,20 @@
 
 ---
 
+## ⚠️ Amendments — 2026-07-10 (Melvin replied after a silent week; from the Upwork conversation)
+
+Two decisions update the table above:
+
+- **Directory = members-only** (amends decision #3's access model). Melvin chose members-only over the open/public directory. **Interpretation, pending a one-line confirm: browsing/searching the directory requires a *paid* membership — the directory itself is the paid product. A Free account gets a listed profile + can receive/reply to messages, but cannot browse/search or initiate contact.** This reverses the reversible "open directory" default we were building on — tightening open→gated is a single gate in `search_contractors` + the messaging RPCs. Note: it drops the SEO/Google-discovery angle the client Plan-Overview PDF pitched; Melvin was re-shown that trade-off in the Jul-9 update and chose members-only anyway (on record).
+
+- **Leads — reopened as the NEXT PHASE / Elite flagship** (softens decision #3's "NO leads"). Prompted by "what makes Elite worth $299 now that leads are gone?", Melvin said *"maybe we need to add the leads option."* **This does NOT change the current 2-week V1 — leads stays out of this build.** It realigns with what the client Plan-Overview PDF already documented (job-lead marketplace = *"the biggest money-maker… right after launch"*). Plan: finish networking-V1, then build the lead/RFQ marketplace as the immediate next phase and make it **Elite's** headline value. **Do NOT change the "no leads" rule in `CLAUDE.md` / `HANDOFF.md` until Melvin firmly confirms leads is in** — it's currently a "maybe."
+
+Also 2026-07-10: tracker raised to **60 hrs/wk**; Melvin provisioning **Supabase / Stripe / Resend / Gemini (key + credits)** access. The Gemini key unblocks live-testing the already-built AI verification check.
+
+**Still pending Melvin's confirm (blocks go-live, not the build):** (a) members = paid-only vs. any-signed-in (interpretation above); (b) final prices + exactly what Elite includes; (c) firm leads-in-or-out decision.
+
+---
+
 ## Answer to Melvin's national question (to relay)
 
 > *"Los Angeles. What's the difference if we do nationally? Will it take more time?"*
