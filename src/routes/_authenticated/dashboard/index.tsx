@@ -92,6 +92,20 @@ function DashboardPage() {
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [cityOpen, setCityOpen] = useState(false);
+  const [openingPortal, setOpeningPortal] = useState(false);
+
+  async function handleManageMembership() {
+    setOpeningPortal(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("create-portal-session", {});
+      if (error) throw error;
+      if (!data?.url) throw new Error("no portal URL returned");
+      window.location.href = data.url;
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to open billing portal");
+      setOpeningPortal(false);
+    }
+  }
 
   useEffect(() => {
     if (profile) {
@@ -415,6 +429,30 @@ function DashboardPage() {
                 Manage verification <ArrowRight className="ml-2 h-4 w-4" />
               </Link>
             </Button>
+          </div>
+
+          <div className="border border-border bg-card p-6">
+            <h2 className="font-display text-lg font-bold uppercase">Membership</h2>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Current plan: <span className="font-medium text-foreground uppercase">{profile?.membership_tier ?? "free"}</span>
+            </p>
+            {profile?.membership_tier && profile.membership_tier !== "free" ? (
+              <Button
+                variant="outline"
+                className="mt-4 w-full"
+                onClick={handleManageMembership}
+                disabled={openingPortal}
+              >
+                {openingPortal && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                Manage membership
+              </Button>
+            ) : (
+              <Button asChild variant="outline" className="mt-4 w-full">
+                <Link to="/pricing">
+                  Upgrade <ArrowRight className="ml-2 h-4 w-4" />
+                </Link>
+              </Button>
+            )}
           </div>
 
           <div className="border border-border bg-card p-6">
