@@ -29,6 +29,8 @@ import {
 } from "@/components/ui/pagination";
 import { cn } from "@/lib/utils";
 import { useCities } from "@/hooks/use-cities";
+import { useAuth } from "@/hooks/use-auth";
+import { useOwnMembershipTier } from "@/hooks/use-own-membership-tier";
 
 const directorySearch = z.object({
   trades: z.string().catch(""),
@@ -248,10 +250,11 @@ function useDirectorySearch(
   search: z.infer<typeof directorySearch>,
   cities: { id: string; slug: string }[] | undefined,
   trades: { id: string; slug: string }[] | undefined,
+  canBrowse: boolean,
 ) {
   return useQuery({
     queryKey: ["contractor-search", search, !!cities, !!trades],
-    enabled: !!cities && !!trades,
+    enabled: !!cities && !!trades && canBrowse,
     queryFn: async () => {
       const cityId = search.city ? cities!.find((c) => c.slug === search.city)?.id ?? null : null;
       const selectedTrades = search.trades ? search.trades.split(",") : [];
@@ -347,6 +350,26 @@ function ResultsGrid({
   );
 }
 
+function UpgradePrompt({ signedIn }: { signedIn: boolean }) {
+  return (
+    <div className="mt-8 border border-border bg-card p-10 text-center">
+      <h2 className="font-display text-xl font-bold uppercase">
+        {signedIn ? "Upgrade to browse the directory" : "Sign in to browse the directory"}
+      </h2>
+      <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
+        {signedIn
+          ? "A Pro or Elite membership unlocks searching and browsing every verified contractor."
+          : "Create a free account, then upgrade to Pro or Elite to search the full directory."}
+      </p>
+      <Button asChild className="mt-6 bg-gold text-gold-foreground hover:bg-gold/90">
+        <Link to={signedIn ? "/pricing" : "/auth"} search={signedIn ? undefined : { mode: "signup" }}>
+          {signedIn ? "View plans" : "Sign up"}
+        </Link>
+      </Button>
+    </div>
+  );
+}
+
 function DirectoryPagination({ page, totalCount }: { page: number; totalCount: number }) {
   const navigate = useNavigate({ from: Route.fullPath });
   const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
@@ -384,22 +407,31 @@ function DirectoryPagination({ page, totalCount }: { page: number; totalCount: n
 
 function DirectoryPage() {
   const search = Route.useSearch();
+  const { user } = useAuth();
+  const { tier, isLoading: loadingTier } = useOwnMembershipTier();
   const { data: cities } = useCities();
   const { data: trades } = useTrades();
-  const { data: rows, isLoading, isError, refetch } = useDirectorySearch(search, cities, trades);
+  const canBrowse = !!user && !loadingTier && tier !== "free" && tier !== null;
+  const { data: rows, isLoading, isError, refetch } = useDirectorySearch(search, cities, trades, canBrowse);
   const totalCount = rows?.[0]?.total_count ?? 0;
 
   return (
     <div className="container-app py-16">
       <h1 className="font-display text-4xl font-bold uppercase">Contractor directory</h1>
       <p className="mt-3 max-w-2xl text-muted-foreground">
-        {totalCount > 0 ? `${totalCount} verified pros and counting.` : "Search verified pros by trade, city, and license."}
+        {canBrowse && totalCount > 0 ? `${totalCount} verified pros and counting.` : "Search verified pros by trade, city, and license."}
       </p>
-      <div className="mt-6">
-        <ResponsiveFilters search={search} cities={cities ?? []} trades={trades ?? []} />
-      </div>
-      <ResultsGrid rows={rows} isLoading={isLoading} isError={isError} onRetry={refetch} cities={cities ?? []} />
-      <DirectoryPagination page={search.page} totalCount={totalCount} />
+      {!loadingTier && !canBrowse ? (
+        <UpgradePrompt signedIn={!!user} />
+      ) : (
+        <>
+          <div className="mt-6">
+            <ResponsiveFilters search={search} cities={cities ?? []} trades={trades ?? []} />
+          </div>
+          <ResultsGrid rows={rows} isLoading={isLoading || loadingTier} isError={isError} onRetry={refetch} cities={cities ?? []} />
+          <DirectoryPagination page={search.page} totalCount={totalCount} />
+        </>
+      )}
     </div>
   );
 }
