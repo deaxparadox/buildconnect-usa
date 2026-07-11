@@ -77,19 +77,30 @@ async function applyTierFromSubscription(userId: string, subscription: Stripe.Su
   const lookupKey = subscription.items.data[0]?.price?.lookup_key ?? null;
   const purchasedTier = lookupKey ? LOOKUP_KEY_TO_TIER[lookupKey] : undefined;
 
-  let tier: "free" | "pro" | "elite";
-  if (
+  const isActiveish =
     subscription.status === "active" ||
     subscription.status === "trialing" ||
-    subscription.status === "past_due" // grace period: a single failed charge
-                                        // shouldn't lock out a paying member
-                                        // mid-cycle while Stripe's own
-                                        // dunning retries are still running --
-                                        // product judgment, flagged for
-                                        // Melvin to override if he wants
-                                        // stricter enforcement.
-  ) {
-    tier = purchasedTier ?? "free";
+    subscription.status === "past_due"; // grace period: a single failed charge
+                                         // shouldn't lock out a paying member
+                                         // mid-cycle while Stripe's own
+                                         // dunning retries are still running --
+                                         // product judgment, flagged for
+                                         // Melvin to override if he wants
+                                         // stricter enforcement.
+
+  let tier: "free" | "pro" | "elite";
+  if (isActiveish) {
+    if (!purchasedTier) {
+      // A paying/trialing/grace-period subscription whose Price carries no
+      // recognized lookup_key (e.g. a new tier added in Stripe without
+      // updating LOOKUP_KEY_TO_TIER). Never silently downgrade a real payer
+      // to free for this reason -- throw so Stripe retries and the gap is
+      // loud in Edge Function logs, not a silent billing bug.
+      throw new Error(
+        `stripe-webhook: subscription ${subscription.id} is ${subscription.status} but its price lookup_key ('${lookupKey}') has no mapped tier`,
+      );
+    }
+    tier = purchasedTier;
   } else {
     // canceled, unpaid, incomplete_expired, incomplete, paused
     tier = "free";
@@ -108,7 +119,12 @@ async function applyTierFromSubscription(userId: string, subscription: Stripe.Su
     new_tier: tier,
   });
   if (syncError) {
-    console.error(`stripe-webhook: sync_membership_from_stripe failed for user ${userId}: ${syncError.message}`);
+    // This is the actual money-critical write. supabase-js returns errors in
+    // the result object rather than throwing, so without this explicit
+    // throw a failed tier sync would silently return 200 to Stripe, which
+    // marks the event delivered and never retries -- leaving the
+    // contractor's tier wrong with no automatic recovery.
+    throw new Error(`stripe-webhook: sync_membership_from_stripe failed for user ${userId}: ${syncError.message}`);
   }
 }
 
@@ -179,8 +195,10 @@ Deno.serve(async (req: Request): Promise<Response> => {
         break;
     }
   } catch (err) {
-    // A transient DB/Stripe-API error here SHOULD be retried by Stripe --
-    // propagate as 500, don't swallow it into a false 200.
+    // Stripe retries on any non-2xx response for events it genuinely
+    // delivered -- a thrown error here (including the two new throws above)
+    // must propagate to a 500 so a real, transient failure gets retried
+    // instead of silently returning 200 with the tier left wrong.
     console.error(`stripe-webhook: handler error for event ${event.id} (${event.type}): ${err instanceof Error ? err.message : String(err)}`);
     return new Response(JSON.stringify({ error: "internal error" }), { status: 500 });
   }
