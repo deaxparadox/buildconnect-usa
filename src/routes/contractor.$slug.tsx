@@ -75,7 +75,7 @@ export const Route = createFileRoute("/contractor/$slug")({
 function ContractorPage() {
   const { slug } = Route.useParams();
   const { data: c } = useSuspenseQuery(contractorQuery(slug));
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const { tier: myTier, isLoading: loadingTier } = useOwnMembershipTier();
   const { data: cities } = useCities();
   const navigate = useNavigate();
@@ -131,7 +131,7 @@ function ContractorPage() {
                 {c.team_size && <span>{c.team_size} team</span>}
               </div>
             </div>
-            {!user && (
+            {authLoading ? null : !user && (
               <Button className="bg-gold text-gold-foreground hover:bg-gold/90" asChild>
                 <Link to="/auth"><Lock className="mr-2 h-4 w-4" />Sign in to contact</Link>
               </Button>
@@ -171,7 +171,12 @@ function ContractorPage() {
               {c.website && (
                 <li className="flex items-center gap-2"><Globe className="h-4 w-4 text-muted-foreground" /><a className="underline" href={c.website} target="_blank" rel="noreferrer">Website</a></li>
               )}
-              {user ? (
+              {authLoading ? (
+                // useAuth's getSession() call hasn't resolved yet -- render
+                // nothing rather than flash the signed-out "Sign in to see
+                // phone & email" prompt at an already-authenticated visitor.
+                null
+              ) : user ? (
                 user.id === c.user_id ? (
                   <li className="text-muted-foreground">This is your own profile.</li>
                 ) : loadingTier ? (
@@ -210,8 +215,8 @@ function ContractorPage() {
             <ul className="mt-3 space-y-2 text-sm text-foreground/80">
               {c.insurance_verified && <li className="flex items-center gap-1"><BadgeCheck className="h-4 w-4 text-gold" /> Insured</li>}
               {c.bonded && <li className="flex items-center gap-1"><BadgeCheck className="h-4 w-4 text-gold" /> Bonded</li>}
-              {!user && <li className="flex items-center gap-2 text-muted-foreground"><Lock className="h-4 w-4" /><Link to="/auth" className="underline">Sign in</Link> to see more</li>}
-              {user && !c.insurance_verified && !c.bonded && (
+              {!authLoading && !user && <li className="flex items-center gap-2 text-muted-foreground"><Lock className="h-4 w-4" /><Link to="/auth" className="underline">Sign in</Link> to see more</li>}
+              {!authLoading && user && !c.insurance_verified && !c.bonded && (
                 <li className="text-muted-foreground">No credentials listed.</li>
               )}
             </ul>
