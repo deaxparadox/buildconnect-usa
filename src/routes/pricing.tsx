@@ -40,8 +40,8 @@ const PLANS = [
     tier: "elite" as const,
     name: "Elite",
     price: "$299/mo",
-    description: "Everything in Pro, with priority placement in search results.",
-    features: ["Everything in Pro", "Featured placement in the directory"],
+    description: "Everything in Pro, for firms who want top-tier standing in the network.",
+    features: ["Everything in Pro", "Top-tier membership status"],
   },
 ];
 
