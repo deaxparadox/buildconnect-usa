@@ -79,7 +79,7 @@ Keep this updated as flows land or change — when a flow moves from ❌/🚧 to
 | Admin review panel | ✅ | `/admin/verification`, `/admin/verification/$contractorId` | Role-gated (not just auth-gated — `beforeLoad` checks `user_roles` for `admin`, redirects non-admins to `/`). Pending/History tabs list submissions via `admin_list_verification_queue()`; the detail page shows the typed license number/state alongside inline document previews (signed URLs) via `admin_get_verification_detail()`, and lets the admin Approve (`admin_approve_verification()` — cross-checks every required document against real Supabase Storage objects, not just row presence) or Reject with a required reason (`admin_reject_verification()`, shown back to the contractor on `/dashboard/verification`). To test: sign in as `search-rpc-test-admin@rahul-test-buildconnect.dev`, navigate to `/admin/verification`. No nav link exists yet (URL-only for V1, by design). |
 | Verified badge assignment | ✅ | `admin_approve_verification()` RPC | The admin panel above is now the sanctioned path to `verified`/`rejected` — a raw client `UPDATE` to `verification_status` remains fully blocked for non-admins in every case except the one narrow RPC-driven `pending` transition, verified via hostile-client scripting after all admin-panel frontend work landed. |
 
-## 6. Membership & Payments (done, browser-verified end to end, on `feature/stripe-memberships`)
+## 6. Membership & Payments (done, browser-verified end to end, merged to `master`)
 
 | Flow | Status | Where | Notes |
 |---|---|---|---|
