@@ -22,7 +22,13 @@ const contractorQuery = (slug: string) =>
         target_slug: slug,
       });
       if (error) throw error;
-      if (!data) throw notFound();
+      // get_public_contractor_by_slug is declared RETURNS public.contractor_profiles_public
+      // (a non-SETOF composite), so a missing slug comes back as a truthy
+      // object with every field null rather than a real JS null -- same
+      // quirk get_own_contractor_profile() has (see use-own-membership-tier.ts).
+      // Check a real column instead of the object's own truthiness, and do
+      // it before the trades query so we never run that query with a null id.
+      if (!data?.id) throw notFound();
       const { data: tradeRows, error: tradesError } = await supabase
         .from("contractor_trades")
         .select("trades(id, name, slug)")
@@ -70,7 +76,7 @@ function ContractorPage() {
   const { slug } = Route.useParams();
   const { data: c } = useSuspenseQuery(contractorQuery(slug));
   const { user } = useAuth();
-  const { tier: myTier } = useOwnMembershipTier();
+  const { tier: myTier, isLoading: loadingTier } = useOwnMembershipTier();
   const { data: cities } = useCities();
   const navigate = useNavigate();
   const [messaging, setMessaging] = useState(false);
@@ -168,6 +174,11 @@ function ContractorPage() {
               {user ? (
                 user.id === c.user_id ? (
                   <li className="text-muted-foreground">This is your own profile.</li>
+                ) : loadingTier ? (
+                  // useOwnMembershipTier's query is still in flight -- render
+                  // nothing rather than flash the "Upgrade" prompt at a
+                  // Pro/Elite user before we actually know their tier.
+                  null
                 ) : myTier === "free" || myTier === null ? (
                   <li>
                     <Button size="sm" asChild variant="outline">
