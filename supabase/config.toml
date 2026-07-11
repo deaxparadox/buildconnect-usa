@@ -14,3 +14,14 @@ entrypoint = "./functions/verify-documents-ai/index.ts"
 # Specifies static files to be bundled with the function. Supports glob patterns.
 # For example, if you want to serve static HTML pages in your function:
 # static_files = [ "./functions/verify-documents-ai/*.html" ]
+
+[functions.stripe-webhook]
+enabled = true
+# Stripe itself calls this, verified via its own request-signature scheme
+# (checkAuth-equivalent is stripe.webhooks.constructEventAsync inside the
+# handler) -- there is no Supabase JWT on this request at all, so the
+# platform-level JWT gate must be off or every call gets rejected before it
+# reaches our code.
+verify_jwt = false
+import_map = "./functions/stripe-webhook/deno.json"
+entrypoint = "./functions/stripe-webhook/index.ts"
