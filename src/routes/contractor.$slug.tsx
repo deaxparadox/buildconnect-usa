@@ -8,20 +8,27 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/use-auth";
 import { useCities } from "@/hooks/use-cities";
+import { useOwnMembershipTier } from "@/hooks/use-own-membership-tier";
 
 const contractorQuery = (slug: string) =>
   queryOptions({
     queryKey: ["contractor", slug],
     queryFn: async () => {
-      // Public view exposes only non-sensitive fields (no phone/email/license).
-      const { data, error } = await (supabase as any)
-        .from("contractor_profiles_public")
-        .select("*, contractor_trades(trades(id, name, slug))")
-        .eq("slug", slug)
-        .maybeSingle();
+      // contractor_profiles_public's direct grant was revoked (Task 2 of the
+      // Stripe memberships plan) -- this RPC is the only remaining public
+      // read path, and stays ungated (individual profile pages are public by
+      // design, only the aggregate directory is tier-gated).
+      const { data, error } = await (supabase as any).rpc("get_public_contractor_by_slug", {
+        target_slug: slug,
+      });
       if (error) throw error;
       if (!data) throw notFound();
-      return data as any;
+      const { data: tradeRows, error: tradesError } = await supabase
+        .from("contractor_trades")
+        .select("trades(id, name, slug)")
+        .eq("contractor_id", (data as any).id);
+      if (tradesError) throw tradesError;
+      return { ...(data as any), contractor_trades: tradeRows };
     },
   });
 
@@ -63,6 +70,7 @@ function ContractorPage() {
   const { slug } = Route.useParams();
   const { data: c } = useSuspenseQuery(contractorQuery(slug));
   const { user } = useAuth();
+  const { tier: myTier } = useOwnMembershipTier();
   const { data: cities } = useCities();
   const navigate = useNavigate();
   const [messaging, setMessaging] = useState(false);
@@ -160,6 +168,12 @@ function ContractorPage() {
               {user ? (
                 user.id === c.user_id ? (
                   <li className="text-muted-foreground">This is your own profile.</li>
+                ) : myTier === "free" || myTier === null ? (
+                  <li>
+                    <Button size="sm" asChild variant="outline">
+                      <Link to="/pricing">Upgrade to message contractors</Link>
+                    </Button>
+                  </li>
                 ) : (
                   <li>
                     <Button size="sm" onClick={() => handleMessage()} disabled={messaging}>
