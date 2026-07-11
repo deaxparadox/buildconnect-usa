@@ -407,11 +407,18 @@ function DirectoryPagination({ page, totalCount }: { page: number; totalCount: n
 
 function DirectoryPage() {
   const search = Route.useSearch();
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const { tier, isLoading: loadingTier } = useOwnMembershipTier();
   const { data: cities } = useCities();
   const { data: trades } = useTrades();
-  const canBrowse = !!user && !loadingTier && tier !== "free" && tier !== null;
+  // Auth resolves asynchronously after first paint (useAuth starts at
+  // user=null/loading=true), and useOwnMembershipTier reports isLoading:false
+  // whenever userId is still undefined -- so tier-loading alone isn't a
+  // reliable "we know the real state" signal on first mount. Fold both into
+  // one flag so we never render the sign-in/upgrade prompt before auth is
+  // actually known.
+  const stillResolving = authLoading || loadingTier;
+  const canBrowse = !!user && !stillResolving && tier !== "free" && tier !== null;
   const { data: rows, isLoading, isError, refetch } = useDirectorySearch(search, cities, trades, canBrowse);
   const totalCount = rows?.[0]?.total_count ?? 0;
 
@@ -421,14 +428,14 @@ function DirectoryPage() {
       <p className="mt-3 max-w-2xl text-muted-foreground">
         {canBrowse && totalCount > 0 ? `${totalCount} verified pros and counting.` : "Search verified pros by trade, city, and license."}
       </p>
-      {!loadingTier && !canBrowse ? (
+      {!stillResolving && !canBrowse ? (
         <UpgradePrompt signedIn={!!user} />
       ) : (
         <>
           <div className="mt-6">
             <ResponsiveFilters search={search} cities={cities ?? []} trades={trades ?? []} />
           </div>
-          <ResultsGrid rows={rows} isLoading={isLoading || loadingTier} isError={isError} onRetry={refetch} cities={cities ?? []} />
+          <ResultsGrid rows={rows} isLoading={isLoading || stillResolving} isError={isError} onRetry={refetch} cities={cities ?? []} />
           <DirectoryPagination page={search.page} totalCount={totalCount} />
         </>
       )}
