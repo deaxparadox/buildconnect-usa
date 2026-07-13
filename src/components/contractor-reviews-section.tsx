@@ -116,9 +116,14 @@ export function ContractorReviewsSection({
     if (!status?.my_review_id) return;
     setDeleting(true);
     try {
-      // "reviews" isn't in the generated types yet (schema not regenerated) — same
-      // cast pattern used for cities/messages elsewhere (see use-cities.ts).
-      const { error } = await (supabase as any).from("reviews").delete().eq("id", status.my_review_id);
+      // delete_review is a SECURITY DEFINER RPC, not a direct table delete --
+      // Postgres requires a DELETE to satisfy both a SELECT/ALL policy and a
+      // DELETE/ALL policy, and this table deliberately has no SELECT policy
+      // at all (see the Task 5 follow-up migrations/report for how a plain
+      // RLS DELETE policy was found to silently no-op). Same `as any` cast
+      // as submit_review/get_my_review_status -- the RPC isn't in the
+      // generated types yet.
+      const { error } = await (supabase as any).rpc("delete_review", { p_review_id: status.my_review_id });
       if (error) throw error;
       toast.success("Review deleted");
       setRating(0);
@@ -132,15 +137,15 @@ export function ContractorReviewsSection({
     }
   }
 
-  // Admin moderation path -- Task 1's RLS policy already permits an admin to
-  // delete ANY review, but that's only reachable if the UI offers a way to
-  // trigger it on a review that isn't the viewer's own. This is separate
-  // from handleDelete above (which only ever targets the viewer's own
-  // review via status.my_review_id).
+  // Admin moderation path -- delete_review's own internal check already
+  // permits an admin to delete ANY review, but that's only reachable if the
+  // UI offers a way to trigger it on a review that isn't the viewer's own.
+  // This is separate from handleDelete above (which only ever targets the
+  // viewer's own review via status.my_review_id).
   async function handleAdminDelete(reviewId: string) {
     setDeletingReviewId(reviewId);
     try {
-      const { error } = await (supabase as any).from("reviews").delete().eq("id", reviewId);
+      const { error } = await (supabase as any).rpc("delete_review", { p_review_id: reviewId });
       if (error) throw error;
       toast.success("Review removed");
       await refresh();
