@@ -1,0 +1,13 @@
+-- Fix for a gap found during Task 5's real-browser verification: Postgres
+-- requires SELECT privilege on any column referenced in a DELETE's WHERE
+-- clause, separate from and in addition to the DELETE grant itself (see
+-- https://www.postgresql.org/docs/current/ddl-priv.html). Task 1's migration
+-- granted DELETE and a correct RLS policy but zero SELECT grant at all, so
+-- every `DELETE ... WHERE id = ...` failed with 42501 regardless of who was
+-- deleting. Column-scoped to `id` only -- rating/comment/reviewer_id/reviewee_id
+-- remain unreachable via direct table read, only through the existing RPCs.
+-- Safe from bulk enumeration: RLS is enabled on this table with zero SELECT
+-- policies defined, so any direct SELECT (even of just `id`) returns zero
+-- rows for every role by Postgres RLS's default-deny behavior -- this grant
+-- does not by itself make any row readable.
+grant select (id) on public.reviews to authenticated;
