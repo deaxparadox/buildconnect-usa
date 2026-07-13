@@ -1,0 +1,11 @@
+-- Follow-up to 20260712100400: that migration fixed the DELETE's WHERE
+-- clause privilege requirement (SELECT on `id`) but missed that the DELETE
+-- policy's own USING clause (`auth.uid() = reviewer_id or
+-- public.has_role(auth.uid(), 'admin')`, from Task 1) also references
+-- reviewer_id -- a column the querying role couldn't read either, which
+-- caused every DELETE to silently affect zero rows instead of erroring
+-- (confirmed empirically: a real DELETE returned success with count: 0).
+-- Same reasoning as before applies unchanged: RLS has zero SELECT policies
+-- on this table, so this grant still cannot be used for row enumeration --
+-- a direct SELECT on either column returns [] for every role regardless.
+grant select (reviewer_id) on public.reviews to authenticated;
