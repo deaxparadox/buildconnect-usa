@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { createFileRoute, notFound, Link, useNavigate } from "@tanstack/react-router";
 import { useSuspenseQuery, queryOptions } from "@tanstack/react-query";
-import { BadgeCheck, Globe, MapPin, Instagram, Facebook, Linkedin, Lock, Loader2 } from "lucide-react";
+import { BadgeCheck, Globe, MapPin, Instagram, Facebook, Linkedin, Lock, Loader2, Star } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Badge } from "@/components/ui/badge";
@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/use-auth";
 import { useCities } from "@/hooks/use-cities";
 import { useOwnMembershipTier } from "@/hooks/use-own-membership-tier";
+import { ContractorReviewsSection, type ReviewWithReviewer } from "@/components/contractor-reviews-section";
 
 const contractorQuery = (slug: string) =>
   queryOptions({
@@ -34,7 +35,11 @@ const contractorQuery = (slug: string) =>
         .select("trades(id, name, slug)")
         .eq("contractor_id", (data as any).id);
       if (tradesError) throw tradesError;
-      return { ...(data as any), contractor_trades: tradeRows };
+      const { data: reviewRows, error: reviewsError } = await (supabase as any).rpc("get_reviews_for_contractor", {
+        p_target_user_id: (data as any).user_id,
+      });
+      if (reviewsError) throw reviewsError;
+      return { ...(data as any), contractor_trades: tradeRows, reviews: reviewRows ?? [] };
     },
   });
 
@@ -82,6 +87,9 @@ function ContractorPage() {
   const [messaging, setMessaging] = useState(false);
   const cityName = cities?.find((city) => city.id === c.city_id)?.name;
   const trades = (c.contractor_trades ?? []).map((t: any) => t.trades).filter(Boolean);
+  const reviews = (c.reviews ?? []) as ReviewWithReviewer[];
+  const reviewCount = reviews.length;
+  const averageRating = reviewCount > 0 ? reviews.reduce((sum, r) => sum + r.rating, 0) / reviewCount : null;
 
   async function handleMessage() {
     setMessaging(true);
@@ -124,6 +132,14 @@ function ContractorPage() {
               </div>
               {c.tagline && <p className="mt-2 text-lg text-background/80">{c.tagline}</p>}
               <div className="mt-3 flex flex-wrap items-center gap-4 text-sm text-background/70">
+                {reviewCount > 0 ? (
+                  <span className="flex items-center gap-1">
+                    <Star className="h-4 w-4 fill-gold text-gold" />
+                    {averageRating!.toFixed(1)} ({reviewCount} {reviewCount === 1 ? "review" : "reviews"})
+                  </span>
+                ) : (
+                  <span>No reviews yet</span>
+                )}
                 {(cityName || c.state) && (
                   <span className="flex items-center gap-1"><MapPin className="h-4 w-4" />{[cityName, c.state].filter(Boolean).join(", ")}</span>
                 )}
@@ -162,6 +178,13 @@ function ContractorPage() {
             <h2 className="font-display text-xl font-bold uppercase">Projects</h2>
             <p className="mt-3 text-sm text-muted-foreground">Project showcase launches in the next phase.</p>
           </div>
+          <ContractorReviewsSection
+            slug={slug}
+            targetUserId={c.user_id}
+            reviews={reviews}
+            viewerUserId={user?.id ?? null}
+            authLoading={authLoading}
+          />
         </section>
 
         <aside className="space-y-6">
