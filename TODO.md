@@ -25,7 +25,7 @@ Live status tracker. Update this as work lands — it's the single source of tru
 
 ## In progress
 
-_(none — see Todo below for what's next)_
+- [ ] **Portfolio (project photos)** — design spec written and approved (`docs/specs/2026-07-14-portfolio.md`, 2026-07-14): title + optional description + 1-5 photos per project, up to 10 projects, managed on a new `/dashboard/portfolio` page, displayed on the public profile, RPC-only access (no direct grants, following the pattern settled on for Reviews), admin delete-only moderation reusing `delete_review`'s pattern, not gated by membership tier. An independent spec review caught one real gap before implementation started — `create_project` as originally drafted would have trusted a client-supplied photo URL with no verification it's a real, owned object in the `project-photos` bucket (would have let a hostile client bypass the bucket's own MIME/size limits and inject arbitrary content) — fixed by adding a `storage.objects` ownership check, the same pattern `admin_approve_verification` already established. Implementation plan not yet written.
 
 ## 🔴 Blocking bugs — fix next, before further feature work
 

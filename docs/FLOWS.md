@@ -116,7 +116,7 @@ To test: two contractors need a **real two-way message exchange** first (§7) be
 
 | Flow | Status | Where | Notes |
 |---|---|---|---|
-| Upload project photos | ❌ | — | No `projects`/`project_media` tables, no upload UI. |
+| Upload project photos | ❌ | — | No `projects`/`project_photos` tables, no upload UI yet. Design spec written and approved: `docs/specs/2026-07-14-portfolio.md` (2026-07-14) — implementation plan not yet written, status stays ❌ until code actually lands. |
 | `/feed` page | ❌ | `feed.tsx` | Placeholder stub (~19 lines). |
 
 ## 10. Referrals (parked — explicitly not in V1 scope)
