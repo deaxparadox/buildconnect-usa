@@ -1,0 +1,39 @@
+# Production image — multi-stage: build a real Node-compatible server, then
+# run it from a slim runtime with no dev dependencies or source left in it.
+#
+# Why NITRO_PRESET=node-server: this app's default build target (set by the
+# Lovable-provided vite.config.ts, which this project's convention says not
+# to hand-edit) is `cloudflare-module` — Nitro's Cloudflare Workers preset.
+# That output isn't a runnable server file; it's a Workers script meant to
+# be loaded by Cloudflare's own runtime, and running it directly with
+# `bun`/`node` fails immediately. Setting NITRO_PRESET=node-server overrides
+# just the build target (confirmed via TODO.md's own prior investigation
+# into the "bun run preview is broken" issue) to produce a normal server
+# entry point at .output/server/index.mjs that listens on a real port.
+
+FROM oven/bun:1 AS builder
+WORKDIR /app
+
+COPY package.json bun.lock ./
+RUN bun install --frozen-lockfile
+
+COPY . .
+
+ARG VITE_SUPABASE_URL
+ARG VITE_SUPABASE_PUBLISHABLE_KEY
+ENV VITE_SUPABASE_URL=${VITE_SUPABASE_URL}
+ENV VITE_SUPABASE_PUBLISHABLE_KEY=${VITE_SUPABASE_PUBLISHABLE_KEY}
+ENV NITRO_PRESET=node-server
+RUN bun run build
+
+FROM oven/bun:1-slim AS runner
+WORKDIR /app
+
+# .output is fully self-contained (server code + client assets) — no
+# node_modules or source needed at runtime.
+COPY --from=builder /app/.output ./.output
+
+ENV NODE_ENV=production
+EXPOSE 3000
+
+CMD ["bun", ".output/server/index.mjs"]

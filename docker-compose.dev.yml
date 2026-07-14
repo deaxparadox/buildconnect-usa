@@ -1,0 +1,20 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    ports:
+      # Host 5173 (the conventional Vite dev port) -> container 8080 (this
+      # project's own configured dev-server port, confirmed by running it).
+      - "5173:8080"
+    env_file:
+      - .env
+    volumes:
+      # Bind-mount the source so edits on the host trigger Vite's hot reload
+      # inside the container.
+      - .:/app
+      # Anonymous volume over node_modules: prevents the host's node_modules
+      # (installed for the host OS/arch) from shadowing the image's own
+      # Linux-built node_modules — without this, the bind mount above would
+      # overwrite them and break any native/platform-specific dependency.
+      - /app/node_modules

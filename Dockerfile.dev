@@ -1,0 +1,24 @@
+# Development image — hot reload via Vite, source bind-mounted from the host.
+# Run through docker-compose.dev.yml (which supplies the bind mount); this
+# Dockerfile alone only installs dependencies and starts the dev server.
+
+FROM oven/bun:1
+
+WORKDIR /app
+
+# Installed here (baked into the image) so `bun install` isn't re-run on every
+# container start — docker-compose.dev.yml mounts an anonymous volume over
+# /app/node_modules so the host's (possibly different-OS) node_modules never
+# shadows this image's install.
+COPY package.json bun.lock ./
+RUN bun install --frozen-lockfile
+
+COPY . .
+
+EXPOSE 8080
+
+# --host 0.0.0.0: Vite's dev server binds to localhost by default, which is
+# unreachable from outside the container. This project's shared vite config
+# defaults the dev server to port 8080 (confirmed by running it) regardless
+# of host — we only need to override the host binding here.
+CMD ["bun", "run", "dev", "--", "--host", "0.0.0.0"]

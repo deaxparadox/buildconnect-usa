@@ -1,0 +1,23 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile.prod
+      args:
+        # VITE_-prefixed vars are inlined into the client bundle at BUILD
+        # time by Vite, not read at runtime — they must be passed as build
+        # args, not just env_file below. Docker Compose substitutes ${...}
+        # here from the root .env file automatically.
+        VITE_SUPABASE_URL: ${VITE_SUPABASE_URL}
+        VITE_SUPABASE_PUBLISHABLE_KEY: ${VITE_SUPABASE_PUBLISHABLE_KEY}
+    ports:
+      - "3000:3000"
+    env_file:
+      # Supplies the non-VITE_-prefixed SSR-side vars (SUPABASE_URL,
+      # SUPABASE_PUBLISHABLE_KEY) read via process.env at request time —
+      # these can change without a rebuild, unlike the VITE_ build args above.
+      - .env
+    environment:
+      - PORT=3000
+      - NODE_ENV=production
+    restart: unless-stopped
