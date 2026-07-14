@@ -22,6 +22,7 @@ import { Route as AdminVerificationIndexRouteImport } from './routes/admin/verif
 import { Route as AuthenticatedDashboardIndexRouteImport } from './routes/_authenticated/dashboard/index'
 import { Route as AdminVerificationContractorIdRouteImport } from './routes/admin/verification/$contractorId'
 import { Route as AuthenticatedDashboardVerificationRouteImport } from './routes/_authenticated/dashboard/verification'
+import { Route as AuthenticatedDashboardPortfolioRouteImport } from './routes/_authenticated/dashboard/portfolio'
 import { Route as AuthenticatedDashboardMessagesIndexRouteImport } from './routes/_authenticated/dashboard/messages/index'
 import { Route as AuthenticatedDashboardMessagesConversationIdRouteImport } from './routes/_authenticated/dashboard/messages/$conversationId'
 
@@ -92,6 +93,12 @@ const AuthenticatedDashboardVerificationRoute =
     path: '/dashboard/verification',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedDashboardPortfolioRoute =
+  AuthenticatedDashboardPortfolioRouteImport.update({
+    id: '/dashboard/portfolio',
+    path: '/dashboard/portfolio',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedDashboardMessagesIndexRoute =
   AuthenticatedDashboardMessagesIndexRouteImport.update({
     id: '/dashboard/messages/',
@@ -114,6 +121,7 @@ export interface FileRoutesByFullPath {
   '/pricing': typeof PricingRoute
   '/referrals': typeof ReferralsRoute
   '/contractor/$slug': typeof ContractorSlugRoute
+  '/dashboard/portfolio': typeof AuthenticatedDashboardPortfolioRoute
   '/dashboard/verification': typeof AuthenticatedDashboardVerificationRoute
   '/admin/verification/$contractorId': typeof AdminVerificationContractorIdRoute
   '/dashboard/': typeof AuthenticatedDashboardIndexRoute
@@ -130,6 +138,7 @@ export interface FileRoutesByTo {
   '/pricing': typeof PricingRoute
   '/referrals': typeof ReferralsRoute
   '/contractor/$slug': typeof ContractorSlugRoute
+  '/dashboard/portfolio': typeof AuthenticatedDashboardPortfolioRoute
   '/dashboard/verification': typeof AuthenticatedDashboardVerificationRoute
   '/admin/verification/$contractorId': typeof AdminVerificationContractorIdRoute
   '/dashboard': typeof AuthenticatedDashboardIndexRoute
@@ -148,6 +157,7 @@ export interface FileRoutesById {
   '/pricing': typeof PricingRoute
   '/referrals': typeof ReferralsRoute
   '/contractor/$slug': typeof ContractorSlugRoute
+  '/_authenticated/dashboard/portfolio': typeof AuthenticatedDashboardPortfolioRoute
   '/_authenticated/dashboard/verification': typeof AuthenticatedDashboardVerificationRoute
   '/admin/verification/$contractorId': typeof AdminVerificationContractorIdRoute
   '/_authenticated/dashboard/': typeof AuthenticatedDashboardIndexRoute
@@ -166,6 +176,7 @@ export interface FileRouteTypes {
     | '/pricing'
     | '/referrals'
     | '/contractor/$slug'
+    | '/dashboard/portfolio'
     | '/dashboard/verification'
     | '/admin/verification/$contractorId'
     | '/dashboard/'
@@ -182,6 +193,7 @@ export interface FileRouteTypes {
     | '/pricing'
     | '/referrals'
     | '/contractor/$slug'
+    | '/dashboard/portfolio'
     | '/dashboard/verification'
     | '/admin/verification/$contractorId'
     | '/dashboard'
@@ -199,6 +211,7 @@ export interface FileRouteTypes {
     | '/pricing'
     | '/referrals'
     | '/contractor/$slug'
+    | '/_authenticated/dashboard/portfolio'
     | '/_authenticated/dashboard/verification'
     | '/admin/verification/$contractorId'
     | '/_authenticated/dashboard/'
@@ -312,6 +325,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedDashboardVerificationRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/dashboard/portfolio': {
+      id: '/_authenticated/dashboard/portfolio'
+      path: '/dashboard/portfolio'
+      fullPath: '/dashboard/portfolio'
+      preLoaderRoute: typeof AuthenticatedDashboardPortfolioRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/dashboard/messages/': {
       id: '/_authenticated/dashboard/messages/'
       path: '/dashboard/messages'
@@ -330,6 +350,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface AuthenticatedRouteRouteChildren {
+  AuthenticatedDashboardPortfolioRoute: typeof AuthenticatedDashboardPortfolioRoute
   AuthenticatedDashboardVerificationRoute: typeof AuthenticatedDashboardVerificationRoute
   AuthenticatedDashboardIndexRoute: typeof AuthenticatedDashboardIndexRoute
   AuthenticatedDashboardMessagesConversationIdRoute: typeof AuthenticatedDashboardMessagesConversationIdRoute
@@ -337,6 +358,7 @@ interface AuthenticatedRouteRouteChildren {
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
+  AuthenticatedDashboardPortfolioRoute: AuthenticatedDashboardPortfolioRoute,
   AuthenticatedDashboardVerificationRoute:
     AuthenticatedDashboardVerificationRoute,
   AuthenticatedDashboardIndexRoute: AuthenticatedDashboardIndexRoute,
