@@ -53,7 +53,7 @@ Keep this updated as flows land or change — when a flow moves from ❌/🚧 to
 | Verified badge / membership tier badge | ✅ | `contractor.$slug.tsx` | Displays correctly; a contractor now reaches `verified` through the real product flow (upload documents → admin approves, see §5) — no longer only reachable via a manual DB update. |
 | Trades list | ✅ | `contractor.$slug.tsx` | |
 | Contact reveal (phone/email) | ✅ | `contractor.$slug.tsx` (Message button) → `/dashboard/messages/$conversationId` | The old placeholder text is gone — a real "Message" button now leads into the messaging thread, where contact info reveals only via each side's own explicit "Share my contact info" action (§7). Raw contact columns still aren't readable by anyone but the owner/admin directly (the PII security fix) — messaging's `get_shared_contact_info()` RPC is the sole controlled exception. |
-| Project showcase on profile | ❌ | `contractor.$slug.tsx` | Placeholder text only ("launches in the next phase"). No `projects`/`project_media` tables exist. |
+| Project showcase on profile | ✅ | `contractor.$slug.tsx`, `ContractorProjectsSection`, `get_projects_for_contractor()` RPC | The old placeholder text is gone. See §9 — done, browser-verified, on branch `feature/portfolio`, not yet merged to `master`. |
 
 ## 4. Directory & Search (`/contractors`)
 
@@ -112,12 +112,19 @@ Not yet built: sub-category ratings (just one overall 1-5 star, no quality/commu
 
 To test: two contractors need a **real two-way message exchange** first (§7) before either can review the other — one side clicking "Message" with no reply is not enough, and this is enforced server-side, not just hidden in the UI. Sign in as either account, visit the other's profile, submit/edit/delete a review; sign in as `search-rpc-test-admin@rahul-test-buildconnect.dev` to see the "Remove (admin)" action on someone else's review.
 
-## 9. Portfolio / Project Feed (Week 2, optional — not built)
+## 9. Portfolio (done, browser-verified end to end, on branch `feature/portfolio` — not yet merged to `master`) / Project Feed (Week 2, optional — not built)
 
 | Flow | Status | Where | Notes |
 |---|---|---|---|
-| Upload project photos | ❌ | — | No `projects`/`project_photos` tables, no upload UI yet. Design spec written and approved: `docs/specs/2026-07-14-portfolio.md` (2026-07-14) — implementation plan not yet written, status stays ❌ until code actually lands. |
-| `/feed` page | ❌ | `feed.tsx` | Placeholder stub (~19 lines). |
+| Upload project photos + create project | ✅ | `/dashboard/portfolio`, `create_project()` RPC, `project-photos` Storage bucket | Owner-only. Title required, description optional, 1-5 photos per project, max 10 projects per contractor (form replaced by a "reached the maximum" message at the cap). Every photo URL is verified against a real `storage.objects` row the caller owns (folder-scoped by `user_id`) before being trusted — closes a path-traversal/double-delimiter bypass found and fixed during implementation (see `docs/specs/2026-07-14-portfolio.md`). |
+| Delete own project / own photo | ✅ | `/dashboard/portfolio`, `delete_project()` / `delete_project_photo()` RPCs | Owner-only (resolved via `contractor_profiles.user_id`, same pattern both RPCs share). No floor enforced on a project's photo count — deleting down to zero photos leaves an empty gallery rather than being blocked, an accepted known limitation. |
+| Display projects on public profile | ✅ | `contractor.$slug.tsx`, `ContractorProjectsSection`, `get_projects_for_contractor()` RPC | Ungated — visible to signed-out visitors too, same trust level as the rest of the public profile (reviews, trades). Newest project first (server-side `order by created_at desc`, genuinely `SETOF` — no composite-null footgun for a zero-project contractor, just an empty array rendering "No projects yet."). Clicking a photo thumbnail opens the full-size image in a new tab. |
+| Admin can delete any project (moderation backstop) | ✅ | `delete_project()` RPC, "Remove (admin)" action in the public profile's Projects section | Same RPC as the owner-delete path, authorized via `has_role(admin)` instead of ownership. Delete-only, no approval queue, no photo-level admin delete on the public page (the owner's own `/dashboard/portfolio` page already covers per-photo removal for their own content) — same minimum-scope pattern as §8's review moderation. |
+| `/feed` page | ❌ | `feed.tsx` | Placeholder stub (~19 lines). Separate from Portfolio — no plan written yet. |
+
+Not yet built: reordering photos within a project (upload order is fixed), editing a project's title/description after creation (delete-and-recreate only), any admin photo-level delete on the public page.
+
+To test: sign in as any contractor, go to `/dashboard/portfolio`, add/delete a project and its photos; sign out and visit that contractor's public profile to confirm the same projects display with titles/descriptions/thumbnails, newest first; sign in as `search-rpc-test-admin@rahul-test-buildconnect.dev` and visit any contractor's profile to see the "Remove (admin)" action on someone else's project.
 
 ## 10. Referrals (parked — explicitly not in V1 scope)
 
@@ -132,6 +139,7 @@ To test: two contractors need a **real two-way message exchange** first (§7) be
 | Admin login / access | ✅ | `/admin/*` | The `admin` role and `has_role()` check work at the DB/RLS level, and now also gate a real route group — `src/routes/admin/route.tsx`'s `beforeLoad` checks `user_roles` for `admin`, not just that the user is signed in. Still no way to *grant* the admin role from the app itself — that remains a direct SQL statement (see `TODO.md`). |
 | Verification review/approval | ✅ | `/admin/verification` | See §5 — full detail. |
 | Content moderation (reviews) | ✅ | "Remove (admin)" action on `contractor.$slug.tsx`'s reviews list, `delete_review()` RPC | Delete-only backstop, no approval queue — see §8. |
+| Content moderation (projects) | ✅ | "Remove (admin)" action on `contractor.$slug.tsx`'s Projects section, `delete_project()` RPC | Delete-only backstop, no approval queue — see §9. On branch `feature/portfolio`, not yet merged to `master`. |
 | Content moderation (profiles) | ❌ | — | Not designed yet. |
 
 ---
