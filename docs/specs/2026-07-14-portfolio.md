@@ -84,8 +84,9 @@ Following the pattern this project settled on for Reviews — and the lesson lea
 1. Resolve the caller's `contractor_profiles.id` from `auth.uid()`. Reject if no `contractor_profiles` row exists (a contractor must have a profile before adding a portfolio project — same precondition Stripe checkout already has).
 2. Reject if `p_title` is empty/whitespace-only, or `p_photo_urls` has zero or more than 5 elements.
 3. Reject if the caller already has 10 projects.
-4. Insert the `projects` row, then insert one `project_photos` row per URL in `p_photo_urls`, preserving array order (so `created_at` values are monotonic and reflect true upload order).
-5. Return the new project's `id`.
+4. **Verify each URL in `p_photo_urls` is a real object the caller owns in the `project-photos` bucket — never trust a free-text URL string as-is.** This project already established the rule (verification's `admin_approve_verification` cross-checks every `file_path` against real `storage.objects` rows before trusting it) specifically because accepting an unverified path/URL lets a hostile client bypass the bucket's own MIME/size limits entirely (those constraints only apply to objects that actually went through a real upload) and inject arbitrary content — external URLs, wrong types, oversized images, hotlinked content — into what renders as `<img src>` on their public profile. For each URL, extract the bucket-relative path (everything after `/project-photos/`) and reject unless `exists (select 1 from storage.objects where bucket_id = 'project-photos' and name = <extracted path> and (storage.foldername(name))[1] = auth.uid()::text)` — same join shape as the verification precedent. Blast radius of skipping this would have been confined to the caller's own profile (no cross-user compromise), but the fix is cheap and keeps the codebase's storage-ownership rule consistent everywhere it applies.
+5. Insert the `projects` row, then insert one `project_photos` row per URL in `p_photo_urls`, preserving array order (so `created_at` values are monotonic and reflect true upload order).
+6. Return the new project's `id`.
 
 ### `delete_project(p_project_id uuid) returns void`
 
@@ -125,12 +126,17 @@ Replaces the placeholder text with a real grid: each project shows its title, de
 
 ## Known limitation (not solved here)
 
-Deleting a project (or a single photo) removes the DB row(s) but not the underlying Storage object(s) — an orphaned file remains in the `project-photos` bucket with no corresponding row. Same class of gap already tracked in `TODO.md` for `verification-docs` (an orphaned-storage-object item from the verification sub-project). Not solved fresh here — a periodic storage reaper or an RPC-triggered Storage API call would be the real fix, out of scope for this "basic" pass.
+Deleting a project (or a single photo) removes the DB row(s) but not the underlying Storage object(s) — an orphaned file remains in the `project-photos` bucket with no corresponding row. Same class of gap already tracked in `TODO.md` for `verification-docs` (an orphaned-storage-object item from the verification sub-project). This grows a second way too: photos upload to Storage *before* `create_project` is called, so a rejected create (cap hit, validation failure, a hostile direct call) also orphans the just-uploaded objects, not only deletes. Not solved fresh here either way — a periodic storage reaper or an RPC-triggered Storage API call would be the real fix, out of scope for this "basic" pass.
+
+Separately: `delete_project_photo` has no floor — nothing stops deleting a project down to 0 photos, leaving a title-only "showcase project" (`create_project` requires 1-5 photos, but that check only runs at creation time). Not broken, just an odd display state; accepted rather than adding a "can't delete your last photo, delete the whole project instead" rule for V1.
+
+Also worth flagging, not this spec's call to resolve: `get_projects_for_contractor` being ungated assumes individual public profiles (`contractor.$slug.tsx`) stay reachable by anyone, same assumption `get_public_contractor_by_slug`/`get_reviews_for_contractor` already make. That assumption traces back to an amendment in `V1-DECISIONS-AND-SCOPE.md` ("directory = members-only... pending a one-line confirm") that's never been explicitly confirmed as covering individual profile pages too, vs. only the directory browse/search surface. If that confirm ever tightens to include profile pages, this RPC's gating would need to move in lockstep with the others — not a reason to block this spec, just a coupling to remember.
 
 ## Testing plan
 
 Hostile-client checks:
 - `create_project` rejected for a caller with no `contractor_profiles` row, empty title, zero photos, 6+ photos, and an 11th project attempt.
+- `create_project` rejected when `p_photo_urls` contains a URL that isn't a real, owned object in `project-photos` — an arbitrary external URL, and another user's real uploaded photo URL (proving the ownership check, not just an existence check).
 - `delete_project`/`delete_project_photo` rejected for a non-owner non-admin; accepted for the owner and for admin.
 - Direct `SELECT`/`INSERT`/`UPDATE`/`DELETE` on `projects`/`project_photos` all rejected (no grant exists).
 - `get_projects_for_contractor` callable while fully signed out.
