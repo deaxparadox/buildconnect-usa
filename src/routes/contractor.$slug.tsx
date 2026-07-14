@@ -10,6 +10,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { useCities } from "@/hooks/use-cities";
 import { useOwnMembershipTier } from "@/hooks/use-own-membership-tier";
 import { ContractorReviewsSection, type ReviewWithReviewer } from "@/components/contractor-reviews-section";
+import { ContractorProjectsSection, type ProjectWithPhotos } from "@/components/contractor-projects-section";
 
 const contractorQuery = (slug: string) =>
   queryOptions({
@@ -39,7 +40,11 @@ const contractorQuery = (slug: string) =>
         p_target_user_id: (data as any).user_id,
       });
       if (reviewsError) throw reviewsError;
-      return { ...(data as any), contractor_trades: tradeRows, reviews: reviewRows ?? [] };
+      const { data: projectRows, error: projectsError } = await (supabase as any).rpc("get_projects_for_contractor", {
+        p_contractor_id: (data as any).id,
+      });
+      if (projectsError) throw projectsError;
+      return { ...(data as any), contractor_trades: tradeRows, reviews: reviewRows ?? [], projects: projectRows ?? [] };
     },
   });
 
@@ -90,6 +95,7 @@ function ContractorPage() {
   const reviews = (c.reviews ?? []) as ReviewWithReviewer[];
   const reviewCount = reviews.length;
   const averageRating = reviewCount > 0 ? reviews.reduce((sum, r) => sum + r.rating, 0) / reviewCount : null;
+  const projects = (c.projects ?? []) as ProjectWithPhotos[];
 
   async function handleMessage() {
     setMessaging(true);
@@ -174,10 +180,7 @@ function ContractorPage() {
               </div>
             </div>
           )}
-          <div>
-            <h2 className="font-display text-xl font-bold uppercase">Projects</h2>
-            <p className="mt-3 text-sm text-muted-foreground">Project showcase launches in the next phase.</p>
-          </div>
+          <ContractorProjectsSection slug={slug} projects={projects} />
           <ContractorReviewsSection
             slug={slug}
             targetUserId={c.user_id}
