@@ -41,6 +41,7 @@ _(none)_
 
 ## Carried-over items (small, not blocking)
 
+- [ ] Clean up throwaway test accounts/profiles + real Stripe test-mode subscriptions + real conversations/messages/reviews created during Reviews feature testing: per-task hostile-client accounts (`reviews-task2-{a,b,c}-*@rahul-test-buildconnect.dev`), plus the full E2E test-sheet run (`docs/TEST-SHEET-2026-07-12-reviews.md`, 2026-07-14) — `reviews-e2e-{1,2,3,4,5}-1784001722@rahul-test-buildconnect.dev` (companies "Golden State Framing Co" / "Pacific Coast Electrical" / "Sunrise Roofing & Solar" / "Bayview Plumbing Services", plus throwaway "Taylor Newcomer" with no company profile) on both the new Supabase project and the Stripe test-mode dashboard (Users 1 and 2 both have real, never-cancelled Pro subscriptions).
 - [x] `dashboard.tsx`'s own-profile fetch — confirmed working in a real authenticated browser session (2026-07-06, during directory-search Task 10). The save path is now also fixed (2026-07-07) and verified via direct script (insert + update paths both succeed, data persists) — a real browser click-through of the Save button specifically is still worth doing to fully close this out.
 - [ ] Configure Google OAuth provider (Client ID/secret) in the new Supabase project's Auth settings — email/password auth works now regardless
 - [ ] Clean up hostile-client test data (`hostile-a-*`/`hostile-b-*` users + profiles) on the new Supabase project
