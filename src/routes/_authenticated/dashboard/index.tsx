@@ -87,10 +87,12 @@ function DashboardPage() {
     insurance_verified: false,
     bonded: false,
     logo_url: "",
+    cover_url: "",
   });
   const [selectedTrades, setSelectedTrades] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [uploadingCover, setUploadingCover] = useState(false);
   const [cityOpen, setCityOpen] = useState(false);
   const [openingPortal, setOpeningPortal] = useState(false);
 
@@ -128,6 +130,7 @@ function DashboardPage() {
         insurance_verified: profile.insurance_verified ?? false,
         bonded: profile.bonded ?? false,
         logo_url: profile.logo_url ?? "",
+        cover_url: profile.cover_url ?? "",
       });
       setSelectedTrades((profile.contractor_trades ?? []).map((t: any) => t.trade_id));
     } else {
@@ -151,6 +154,25 @@ function DashboardPage() {
       toast.error(err instanceof Error ? err.message : "Upload failed");
     } finally {
       setUploading(false);
+    }
+  }
+
+  async function handleCoverUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingCover(true);
+    try {
+      const ext = file.name.split(".").pop();
+      const path = `${user.id}/cover-${Date.now()}.${ext}`;
+      const { error } = await supabase.storage.from("covers").upload(path, file, { upsert: true });
+      if (error) throw error;
+      const { data } = supabase.storage.from("covers").getPublicUrl(path);
+      setForm((f) => ({ ...f, cover_url: data.publicUrl }));
+      toast.success("Cover photo uploaded");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Upload failed");
+    } finally {
+      setUploadingCover(false);
     }
   }
 
@@ -179,6 +201,7 @@ function DashboardPage() {
         insurance_verified: form.insurance_verified,
         bonded: form.bonded,
         logo_url: form.logo_url || null,
+        cover_url: form.cover_url || null,
       };
 
       // .select("id") only — phone/email/license_number/license_state aren't
@@ -407,6 +430,26 @@ function DashboardPage() {
                 <input type="file" accept="image/*" className="hidden" onChange={handleLogoUpload} />
                 <span className="inline-flex items-center border border-border bg-background px-3 py-2 text-sm font-medium hover:bg-accent">
                   {uploading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}
+                  Upload
+                </span>
+              </label>
+            </div>
+          </div>
+
+          <div className="border border-border bg-card p-6">
+            <h2 className="font-display text-lg font-bold uppercase">Cover photo</h2>
+            <div className="mt-4 space-y-3">
+              <div className="flex h-20 w-full items-center justify-center border border-border bg-muted">
+                {form.cover_url ? (
+                  <img src={form.cover_url} alt="Cover" className="h-full w-full object-cover" />
+                ) : (
+                  <span className="text-xs text-muted-foreground">No cover photo</span>
+                )}
+              </div>
+              <label className="cursor-pointer">
+                <input type="file" accept="image/*" className="hidden" onChange={handleCoverUpload} />
+                <span className="inline-flex items-center border border-border bg-background px-3 py-2 text-sm font-medium hover:bg-accent">
+                  {uploadingCover ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}
                   Upload
                 </span>
               </label>
