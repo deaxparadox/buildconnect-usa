@@ -4,6 +4,7 @@ import { useSuspenseQuery, queryOptions } from "@tanstack/react-query";
 import { BadgeCheck, Globe, MapPin, Instagram, Facebook, Linkedin, Lock, Loader2, Star } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/use-auth";
@@ -114,10 +115,15 @@ function ContractorPage() {
 
   return (
     <div className="bg-background">
+      {c.cover_url && (
+        <div className="h-40 w-full overflow-hidden sm:h-56 lg:h-64">
+          <img src={c.cover_url} alt="" className="h-full w-full object-cover" />
+        </div>
+      )}
       <div className="border-b border-border bg-ink text-background">
         <div className="container-app py-14">
           <div className="flex flex-wrap items-start gap-6">
-            <div className="h-24 w-24 shrink-0 border border-background/20 bg-background/5">
+            <div className={cn("h-24 w-24 shrink-0 border border-background/20 bg-background/5", c.cover_url && "-mt-16")}>
               {c.logo_url ? (
                 <img src={c.logo_url} alt={c.company_name} className="h-full w-full object-cover" />
               ) : (
