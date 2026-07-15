@@ -278,12 +278,13 @@ function AdminVerificationDetail() {
           {rejecting ? (
             <div className="space-y-2">
               <Textarea
+                aria-label="Reason for rejection"
                 placeholder="Reason for rejection (shown to the contractor)"
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
               />
               <div className="flex gap-2">
-                <Button variant="destructive" disabled={!reason.trim() || submitting} onClick={handleReject}>
+                <Button aria-label="Confirm rejection" variant="destructive" disabled={!reason.trim() || submitting} onClick={handleReject}>
                   {submitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                   Confirm rejection
                 </Button>

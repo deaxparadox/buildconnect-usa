@@ -219,7 +219,7 @@ function VerificationPage() {
           );
         })}
 
-        <div className="flex items-center gap-3 border border-border bg-card p-4">
+        <label className="flex items-center gap-3 border border-border bg-card p-4">
           <Checkbox
             checked={activeByType.has("workers_comp_exemption")}
             onCheckedChange={(v) => {
@@ -231,7 +231,7 @@ function VerificationPage() {
             I have no employees and am not in a trade requiring workers' comp regardless of employee count — I'm exempt.
             {activeByType.has("workers_comp_exemption") && " (Declared — to change this, upload a real workers' comp certificate above instead.)"}
           </span>
-        </div>
+        </label>
       </div>
 
       <Button

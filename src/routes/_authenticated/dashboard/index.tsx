@@ -304,38 +304,39 @@ function DashboardPage() {
           <h2 className="font-display text-xl font-bold uppercase">Company</h2>
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="sm:col-span-2">
-              <Label>Company name *</Label>
-              <Input required value={form.company_name} onChange={(e) => setForm({ ...form, company_name: e.target.value })} />
+              <Label htmlFor="company_name">Company name *</Label>
+              <Input id="company_name" required value={form.company_name} onChange={(e) => setForm({ ...form, company_name: e.target.value })} />
             </div>
             <div className="sm:col-span-2">
-              <Label>Tagline</Label>
-              <Input placeholder="What you do, in one line" value={form.tagline} onChange={(e) => setForm({ ...form, tagline: e.target.value })} />
+              <Label htmlFor="tagline">Tagline</Label>
+              <Input id="tagline" placeholder="What you do, in one line" value={form.tagline} onChange={(e) => setForm({ ...form, tagline: e.target.value })} />
             </div>
             <div className="sm:col-span-2">
-              <Label>About</Label>
-              <Textarea rows={5} value={form.about} onChange={(e) => setForm({ ...form, about: e.target.value })} />
+              <Label htmlFor="about">About</Label>
+              <Textarea id="about" rows={5} value={form.about} onChange={(e) => setForm({ ...form, about: e.target.value })} />
             </div>
             <div>
-              <Label>Website</Label>
-              <Input type="url" value={form.website} onChange={(e) => setForm({ ...form, website: e.target.value })} />
+              <Label htmlFor="website">Website</Label>
+              <Input id="website" type="url" value={form.website} onChange={(e) => setForm({ ...form, website: e.target.value })} />
             </div>
             <div>
-              <Label>Phone</Label>
-              <Input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+              <Label htmlFor="phone">Phone</Label>
+              <Input id="phone" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
             </div>
             <div>
-              <Label>Contact email</Label>
-              <Input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+              <Label htmlFor="contact_email">Contact email</Label>
+              <Input id="contact_email" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
             </div>
             <div>
-              <Label>Year founded</Label>
-              <Input type="number" value={form.year_founded} onChange={(e) => setForm({ ...form, year_founded: e.target.value })} />
+              <Label htmlFor="year_founded">Year founded</Label>
+              <Input id="year_founded" type="number" value={form.year_founded} onChange={(e) => setForm({ ...form, year_founded: e.target.value })} />
             </div>
             <div>
-              <Label>City</Label>
+              <Label htmlFor="city_combobox_trigger">City</Label>
               <Popover open={cityOpen} onOpenChange={setCityOpen}>
                 <PopoverTrigger asChild>
                   <Button
+                    id="city_combobox_trigger"
                     type="button"
                     variant="outline"
                     role="combobox"
@@ -369,31 +370,31 @@ function DashboardPage() {
               </Popover>
             </div>
             <div>
-              <Label>State</Label>
-              <Input value={form.state} onChange={(e) => setForm({ ...form, state: e.target.value })} />
+              <Label htmlFor="state">State</Label>
+              <Input id="state" value={form.state} onChange={(e) => setForm({ ...form, state: e.target.value })} />
             </div>
             <div>
-              <Label>Team size</Label>
-              <Input placeholder="e.g. 5–10" value={form.team_size} onChange={(e) => setForm({ ...form, team_size: e.target.value })} />
+              <Label htmlFor="team_size">Team size</Label>
+              <Input id="team_size" placeholder="e.g. 5–10" value={form.team_size} onChange={(e) => setForm({ ...form, team_size: e.target.value })} />
             </div>
           </div>
 
           <h2 className="mt-8 font-display text-xl font-bold uppercase">License & Insurance</h2>
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <Label>License number</Label>
-              <Input value={form.license_number} onChange={(e) => setForm({ ...form, license_number: e.target.value })} />
+              <Label htmlFor="license_number">License number</Label>
+              <Input id="license_number" value={form.license_number} onChange={(e) => setForm({ ...form, license_number: e.target.value })} />
             </div>
             <div>
-              <Label>License state</Label>
-              <Input value={form.license_state} onChange={(e) => setForm({ ...form, license_state: e.target.value })} />
+              <Label htmlFor="license_state">License state</Label>
+              <Input id="license_state" value={form.license_state} onChange={(e) => setForm({ ...form, license_state: e.target.value })} />
             </div>
             <label className="flex items-center gap-2">
-              <Checkbox checked={form.insurance_verified} onCheckedChange={(v) => setForm({ ...form, insurance_verified: !!v })} />
+              <Checkbox id="insurance_verified" checked={form.insurance_verified} onCheckedChange={(v) => setForm({ ...form, insurance_verified: !!v })} />
               <span className="text-sm">Insured</span>
             </label>
             <label className="flex items-center gap-2">
-              <Checkbox checked={form.bonded} onCheckedChange={(v) => setForm({ ...form, bonded: !!v })} />
+              <Checkbox id="bonded" checked={form.bonded} onCheckedChange={(v) => setForm({ ...form, bonded: !!v })} />
               <span className="text-sm">Bonded</span>
             </label>
           </div>
@@ -401,16 +402,16 @@ function DashboardPage() {
           <h2 className="mt-8 font-display text-xl font-bold uppercase">Social</h2>
           <div className="grid gap-4 sm:grid-cols-3">
             <div>
-              <Label>Instagram</Label>
-              <Input placeholder="@handle" value={form.instagram} onChange={(e) => setForm({ ...form, instagram: e.target.value })} />
+              <Label htmlFor="instagram">Instagram</Label>
+              <Input id="instagram" placeholder="@handle" value={form.instagram} onChange={(e) => setForm({ ...form, instagram: e.target.value })} />
             </div>
             <div>
-              <Label>Facebook</Label>
-              <Input value={form.facebook} onChange={(e) => setForm({ ...form, facebook: e.target.value })} />
+              <Label htmlFor="facebook">Facebook</Label>
+              <Input id="facebook" value={form.facebook} onChange={(e) => setForm({ ...form, facebook: e.target.value })} />
             </div>
             <div>
-              <Label>LinkedIn</Label>
-              <Input value={form.linkedin} onChange={(e) => setForm({ ...form, linkedin: e.target.value })} />
+              <Label htmlFor="linkedin">LinkedIn</Label>
+              <Input id="linkedin" value={form.linkedin} onChange={(e) => setForm({ ...form, linkedin: e.target.value })} />
             </div>
           </div>
         </section>
