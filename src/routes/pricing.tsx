@@ -2,6 +2,7 @@ import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { Check, Loader2 } from "lucide-react";
+import { FunctionsHttpError } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -60,7 +61,24 @@ function PricingPage() {
       if (!data?.url) throw new Error("no checkout URL returned");
       window.location.href = data.url;
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to start checkout");
+      // supabase-js's FunctionsHttpError has a fixed generic .message
+      // ("Edge Function returned a non-2xx status code") -- the Edge
+      // Function's actual { error: "..." } body (create-checkout-session
+      // always returns this shape on failure) only lives on err.context,
+      // the raw Response. Extract it, or fall back to the generic message
+      // if the body isn't valid JSON for some reason.
+      let message = "Failed to start checkout";
+      if (err instanceof FunctionsHttpError) {
+        try {
+          const body = await err.context.json();
+          message = body?.error ?? message;
+        } catch {
+          // not JSON -- keep the generic message
+        }
+      } else if (err instanceof Error) {
+        message = err.message;
+      }
+      toast.error(message);
       setCheckingOutTier(null);
     }
   }
