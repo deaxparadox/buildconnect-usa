@@ -40,6 +40,7 @@ Keep this updated as flows land or change — when a flow moves from ❌/🚧 to
 | Select city (combobox) | ✅ | `dashboard.tsx` | Against the normalized `cities` table (Task 10 of the directory-search plan). |
 | Select trades (multi-select checkboxes) | ✅ | `dashboard.tsx` | |
 | Upload company logo | ✅ | `dashboard.tsx`, `logos` storage bucket | Fixed 2026-07-07 — `upsert:true` needs `SELECT` on `storage.objects`, which the bucket's RLS never granted the owner; added. |
+| Upload cover photo | ✅ | `dashboard/index.tsx`, `covers` storage bucket | Done 2026-07-15 (Company Profile Polish, `feature/company-profile-polish`, not yet merged to `master`). `cover_url` existed as a DB column with zero UI before this. Real-browser QA found the same `upsert:true`-needs-`SELECT`-on-`storage.objects` bug the logo bucket already had once (fixed in `20260715100100_covers_owner_select.sql`), plus a missing `cover_url` column grant on `contractor_profiles` narrowed by an earlier, unrelated Stripe migration (fixed in `20260715100200_contractor_profiles_cover_url_grant.sql`). |
 | Save profile (create or update) | ✅ | `dashboard.tsx` `handleSave` | Fixed 2026-07-07 — was `.upsert()`, which needs `SELECT` on every payload column including PII columns `authenticated` correctly lost access to; replaced with an explicit insert-or-update branch. Verified via direct script (both paths); **a real click of the Save button in the browser is still worth doing** to fully close this out. |
 | License/insurance fields | ✅ | `dashboard.tsx` | Stored (`license_number`, `license_state`, `insurance_verified`, `bonded`) — no verification pipeline consumes them yet, see §5. |
 | `verification_status` / `membership_tier` / `featured` are owner-immutable | ✅ | DB trigger (`protect_contractor_status_columns`) | Verified via hostile-client scripting — an owner cannot self-set these via direct API calls, on insert or update. |
@@ -52,8 +53,9 @@ Keep this updated as flows land or change — when a flow moves from ❌/🚧 to
 | City name displays correctly | ✅ | `contractor.$slug.tsx` | Resolves `city_id` → name via the shared `useCities()` hook (fixed 2026-07-07 — three files previously had a React Query cache-key collision that could silently break this depending on navigation order). |
 | Verified badge / membership tier badge | ✅ | `contractor.$slug.tsx` | Displays correctly; a contractor now reaches `verified` through the real product flow (upload documents → admin approves, see §5) — no longer only reachable via a manual DB update. |
 | Trades list | ✅ | `contractor.$slug.tsx` | |
+| Cover photo banner | ✅ | `contractor.$slug.tsx` | Done 2026-07-15 (Company Profile Polish, `feature/company-profile-polish`, not yet merged to `master`). Conditional on `cover_url` being set — a contractor with no cover photo renders the exact same header as before this feature (byte-identical, verified in review). When set, a full-width banner renders above the header with the logo overlapping the seam. |
 | Contact reveal (phone/email) | ✅ | `contractor.$slug.tsx` (Message button) → `/dashboard/messages/$conversationId` | The old placeholder text is gone — a real "Message" button now leads into the messaging thread, where contact info reveals only via each side's own explicit "Share my contact info" action (§7). Raw contact columns still aren't readable by anyone but the owner/admin directly (the PII security fix) — messaging's `get_shared_contact_info()` RPC is the sole controlled exception. |
-| Project showcase on profile | ✅ | `contractor.$slug.tsx`, `ContractorProjectsSection`, `get_projects_for_contractor()` RPC | The old placeholder text is gone. See §9 — done, browser-verified, on branch `feature/portfolio`, not yet merged to `master`. |
+| Project showcase on profile | ✅ | `contractor.$slug.tsx`, `ContractorProjectsSection`, `get_projects_for_contractor()` RPC | The old placeholder text is gone. See §9 — done, browser-verified, merged to `master`. |
 
 ## 4. Directory & Search (`/contractors`)
 
@@ -112,7 +114,7 @@ Not yet built: sub-category ratings (just one overall 1-5 star, no quality/commu
 
 To test: two contractors need a **real two-way message exchange** first (§7) before either can review the other — one side clicking "Message" with no reply is not enough, and this is enforced server-side, not just hidden in the UI. Sign in as either account, visit the other's profile, submit/edit/delete a review; sign in as `search-rpc-test-admin@rahul-test-buildconnect.dev` to see the "Remove (admin)" action on someone else's review.
 
-## 9. Portfolio (done, browser-verified end to end, on branch `feature/portfolio` — not yet merged to `master`) / Project Feed (Week 2, optional — not built)
+## 9. Portfolio (done, browser-verified end to end, merged to `master`) / Project Feed (Week 2, optional — not built)
 
 | Flow | Status | Where | Notes |
 |---|---|---|---|
@@ -139,7 +141,7 @@ To test: sign in as any contractor, go to `/dashboard/portfolio`, add/delete a p
 | Admin login / access | ✅ | `/admin/*` | The `admin` role and `has_role()` check work at the DB/RLS level, and now also gate a real route group — `src/routes/admin/route.tsx`'s `beforeLoad` checks `user_roles` for `admin`, not just that the user is signed in. Still no way to *grant* the admin role from the app itself — that remains a direct SQL statement (see `TODO.md`). |
 | Verification review/approval | ✅ | `/admin/verification` | See §5 — full detail. |
 | Content moderation (reviews) | ✅ | "Remove (admin)" action on `contractor.$slug.tsx`'s reviews list, `delete_review()` RPC | Delete-only backstop, no approval queue — see §8. |
-| Content moderation (projects) | ✅ | "Remove (admin)" action on `contractor.$slug.tsx`'s Projects section, `delete_project()` RPC | Delete-only backstop, no approval queue — see §9. On branch `feature/portfolio`, not yet merged to `master`. |
+| Content moderation (projects) | ✅ | "Remove (admin)" action on `contractor.$slug.tsx`'s Projects section, `delete_project()` RPC | Delete-only backstop, no approval queue — see §9. Merged to `master`. |
 | Content moderation (profiles) | ❌ | — | Not designed yet. |
 
 ---
