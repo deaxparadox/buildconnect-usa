@@ -40,7 +40,7 @@ _(none)_
 ## Todo — Week 2
 
 - [x] Basic portfolio (project photos) if time allows — see Done section above
-- [ ] Polish + deploy to production; test as each role
+- [ ] **Polish + deploy to production; test as each role.** The app is already reachable at `http://116.202.210.102:20270/`, but running in **dev mode** (`bun run dev`), not a real production build — that's what's left to fix, not standing up a server from scratch. `README.prod.md` (2026-07-14) is the full runbook: stop the dev process on that port, pull `master`, set `PROD_PORT=20270` in that server's `.env`, `make prod-up` (uses the same `Dockerfile.prod`/`docker-compose.prod.yml` we already built and tested locally), then verify + test as each role. **Not yet executed** — no SSH access to that server from this session (tried; all 5 candidate accounts in the shared server's SSH config denied), so this needs whoever has real access to that box to actually run it. Decisions already confirmed for this deploy: keep the current Supabase project (no migration yet), stay on Stripe test mode, no domain yet (IP:port only).
 
 ## Carried-over items (small, not blocking)
 

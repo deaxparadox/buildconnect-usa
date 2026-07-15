@@ -11,7 +11,12 @@ services:
         VITE_SUPABASE_URL: ${VITE_SUPABASE_URL}
         VITE_SUPABASE_PUBLISHABLE_KEY: ${VITE_SUPABASE_PUBLISHABLE_KEY}
     ports:
-      - "3000:3000"
+      # PROD_PORT lets each deploy target (e.g. a shared server that assigns
+      # this project a specific host port) expose the container on whatever
+      # port it's actually reachable at, without editing this file. Defaults
+      # to 3000 for local use. Set PROD_PORT in the server's own .env (not
+      # committed) or export it before running `make prod-up`.
+      - "${PROD_PORT:-3000}:3000"
     env_file:
       # Supplies the non-VITE_-prefixed SSR-side vars (SUPABASE_URL,
       # SUPABASE_PUBLISHABLE_KEY) read via process.env at request time —
