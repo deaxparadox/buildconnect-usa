@@ -15,6 +15,7 @@ import { Menu, X, HardHat } from "lucide-react";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { useAuth } from "@/hooks/use-auth";
+import { useIsAdmin } from "@/hooks/use-is-admin";
 import { useTotalUnreadCount } from "@/hooks/use-unread-count";
 import { supabase } from "@/integrations/supabase/client";
 import { Toaster } from "@/components/ui/sonner";
@@ -132,7 +133,8 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function SiteHeader() {
   const [open, setOpen] = useState(false);
-  const { user } = useAuth();
+  const { user, loading } = useAuth();
+  const { isAdmin } = useIsAdmin();
   const { count: unreadCount } = useTotalUnreadCount();
   const navigate = useNavigate();
   const qc = useQueryClient();
@@ -180,7 +182,7 @@ function SiteHeader() {
         </nav>
 
         <div className="hidden items-center gap-3 md:flex">
-          {user ? (
+          {loading ? null : user ? (
             <>
               <Link
                 to="/dashboard"
@@ -188,6 +190,14 @@ function SiteHeader() {
               >
                 Dashboard
               </Link>
+              {isAdmin && (
+                <Link
+                  to="/admin/verification"
+                  className="text-sm font-medium text-foreground/80 hover:text-foreground"
+                >
+                  Admin
+                </Link>
+              )}
               <Link
                 to="/dashboard/messages"
                 className="relative text-sm font-medium text-foreground/80 hover:text-foreground"
@@ -248,7 +258,7 @@ function SiteHeader() {
               </Link>
             ))}
             <div className="mt-2 flex gap-2 border-t border-border pt-3">
-              {user ? (
+              {loading ? null : user ? (
                 <>
                   <Link
                     to="/dashboard"
@@ -257,6 +267,15 @@ function SiteHeader() {
                   >
                     Dashboard
                   </Link>
+                  {isAdmin && (
+                    <Link
+                      to="/admin/verification"
+                      onClick={() => setOpen(false)}
+                      className="flex-1 border border-border px-4 py-2 text-center text-sm font-medium"
+                    >
+                      Admin
+                    </Link>
+                  )}
                   <Link
                     to="/dashboard/messages"
                     onClick={() => setOpen(false)}
