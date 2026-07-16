@@ -39,16 +39,18 @@ function docLabel(filePath: string) {
 }
 
 function DocumentRow({
+  documentId,
   docType,
   filePath,
   aiResult,
   onReRun,
   reRunning,
 }: {
+  documentId: string;
   docType: DocType;
   filePath: string;
   aiResult: { status: string; extracted: Record<string, unknown> | null; flags: string[]; error_message: string | null } | undefined;
-  onReRun: () => void;
+  onReRun: (documentId: string) => void;
   reRunning: boolean;
 }) {
   const { data: signedUrl } = useQuery({
@@ -88,7 +90,7 @@ function DocumentRow({
         {!aiResult?.status && (
           <div className="flex items-center justify-between gap-2">
             <span className="text-muted-foreground">AI check in progress…</span>
-            <Button size="sm" variant="outline" disabled={reRunning} onClick={onReRun}>
+            <Button size="sm" variant="outline" disabled={reRunning} onClick={() => onReRun(documentId)}>
               {reRunning && <Loader2 className="mr-1 h-3 w-3 animate-spin" />} Re-run AI check
             </Button>
           </div>
@@ -96,7 +98,7 @@ function DocumentRow({
         {aiResult?.status === "failed" && (
           <div className="flex items-center justify-between gap-2">
             <span className="text-destructive">AI check failed: {aiResult.error_message}</span>
-            <Button size="sm" variant="outline" disabled={reRunning} onClick={onReRun}>
+            <Button size="sm" variant="outline" disabled={reRunning} onClick={() => onReRun(documentId)}>
               {reRunning && <Loader2 className="mr-1 h-3 w-3 animate-spin" />} Re-run AI check
             </Button>
           </div>
@@ -127,13 +129,13 @@ function AdminVerificationDetail() {
   const [rejecting, setRejecting] = useState(false);
   const [reason, setReason] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const [reRunningDocType, setReRunningDocType] = useState<string | null>(null);
+  const [reRunningIds, setReRunningIds] = useState<Set<string>>(new Set());
 
-  async function handleReRunAiCheck() {
-    setReRunningDocType("all");
+  async function handleReRunAiCheck(documentId: string) {
+    setReRunningIds((prev) => new Set(prev).add(documentId));
     try {
       const { error } = await supabase.functions.invoke("verify-documents-ai", {
-        body: { contractor_id: contractorId },
+        body: { document_id: documentId },
       });
       if (error) throw error;
       toast.success("AI check re-run started");
@@ -141,7 +143,11 @@ function AdminVerificationDetail() {
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Re-run failed");
     } finally {
-      setReRunningDocType(null);
+      setReRunningIds((prev) => {
+        const next = new Set(prev);
+        next.delete(documentId);
+        return next;
+      });
     }
   }
 
@@ -175,11 +181,11 @@ function AdminVerificationDetail() {
     queryFn: async () => {
       const { data, error } = await (supabase as any)
         .from("verification_documents")
-        .select("doc_type, file_path")
+        .select("id, doc_type, file_path")
         .eq("contractor_id", contractorId)
         .is("superseded_at", null);
       if (error) throw error;
-      return data as { doc_type: DocType; file_path: string }[];
+      return data as { id: string; doc_type: DocType; file_path: string }[];
     },
   });
 
@@ -263,11 +269,12 @@ function AdminVerificationDetail() {
           (documents ?? []).map((doc) => (
             <DocumentRow
               key={doc.doc_type}
+              documentId={doc.id}
               docType={doc.doc_type}
               filePath={doc.file_path}
               aiResult={detail.ai_results?.[doc.doc_type]}
               onReRun={handleReRunAiCheck}
-              reRunning={reRunningDocType === "all"}
+              reRunning={reRunningIds.has(doc.id)}
             />
           ))
         )}
