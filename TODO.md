@@ -33,7 +33,7 @@ _(none)_
 
 ## 🔴 Blocking bugs — fix next, before further feature work
 
-_(none)_
+- [ ] **Melvin's real verification submission has a pending AI-check that never ran.** Confirmed 2026-07-16 via the admin verification queue: a real submission for "Mel's Builders and Design inc." (license `1025553`, CA), submitted 2026-07-15 ~18:39-18:41 UTC, status `pending`. Every one of the 6 required document slots was uploaded with the **same file** (`LOGO FONDO TRANSPARENTE (1).png` — his company logo) — he's clearly just clicking through to test the flow, not submitting real license/insurance paperwork, which is fine for testing but means this shouldn't actually be approved as "verified" as-is. More importantly: **the AI first-pass check has `status: null`/`checked_at: null` on all 6 documents** — it never ran, despite this exact pipeline (trigger → Database Webhook → `verify-documents-ai` Edge Function) working reliably every time it was tested during development. Two possible next steps, not yet decided: (a) manually click "Re-run AI check" on `/admin/verification/$contractorId` for this contractor and see if it fires correctly now, or (b) investigate why it didn't fire automatically (check Edge Function invocation logs on the Supabase dashboard — not accessible from an agent session, `GEMINI_API_KEY`/webhook secret configuration is the leading suspect). **This is Melvin's first confirmed real interaction with the live app** — worth closing the loop with him once this is sorted, even if the actual documents get replaced with a real submission later.
 
 ## External issue report verification (2026-07-15)
 
