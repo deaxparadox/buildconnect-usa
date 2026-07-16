@@ -5,8 +5,11 @@
 // See docs/specs/2026-07-08-verification-ai-check.md.
 //
 // Two legitimate callers, with different auth, and NO fallthrough between them:
-//   1. The Database Webhook (Task 2) -- shared secret in `X-Webhook-Secret`,
-//      fired when a contractor's verification_status transitions to `pending`.
+//   1. The Database Webhook -- shared secret in `X-Webhook-Secret`, fired
+//      once per document when a contractor's verification_status
+//      transitions to `pending` (one invocation per document_id, not one
+//      invocation for the whole contractor -- see
+//      docs/specs/2026-07-16-ai-check-per-document.md).
 //   2. The admin's "Re-run AI check" button (Task 5) -- a normal Supabase Auth
 //      JWT for a user with the `admin` role, in `Authorization: Bearer <jwt>`.
 //
@@ -248,26 +251,38 @@ Deno.serve(async (req: Request): Promise<Response> => {
     });
   }
 
-  let contractor_id: string | undefined;
+  let document_id: string | undefined;
   try {
-    ({ contractor_id } = await req.json());
+    ({ document_id } = await req.json());
   } catch {
     return new Response(JSON.stringify({ error: "invalid JSON body" }), {
       status: 400,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   }
-  if (!contractor_id) {
-    return new Response(JSON.stringify({ error: "contractor_id is required" }), {
+  if (!document_id) {
+    return new Response(JSON.stringify({ error: "document_id is required" }), {
       status: 400,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
+
+  const { data: doc, error: docError } = await supabase
+    .from("verification_documents")
+    .select("id, doc_type, file_path, contractor_id")
+    .eq("id", document_id)
+    .single();
+  if (docError || !doc) {
+    return new Response(JSON.stringify({ error: "document not found" }), {
+      status: 404,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   }
 
   const { data: profile, error: profileError } = await supabase
     .from("contractor_profiles")
-    .select("id, user_id, license_number")
-    .eq("id", contractor_id)
+    .select("user_id, license_number")
+    .eq("id", doc.contractor_id)
     .single();
   if (profileError || !profile) {
     return new Response(JSON.stringify({ error: "contractor not found" }), {
@@ -276,27 +291,9 @@ Deno.serve(async (req: Request): Promise<Response> => {
     });
   }
 
-  const { data: documents, error: docsError } = await supabase
-    .from("verification_documents")
-    .select("id, doc_type, file_path")
-    .eq("contractor_id", contractor_id)
-    .is("superseded_at", null);
-  if (docsError) {
-    return new Response(JSON.stringify({ error: docsError.message }), {
-      status: 500,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
-  }
+  await processDocument(doc, profile);
 
-  // Sequential, not Promise.all: each document holds its full file bytes,
-  // a base64 copy, and a JSON request body in memory at once -- processing
-  // all of them concurrently exceeded the Edge Function isolate's memory
-  // limit on a real 6-document submission.
-  for (const doc of documents ?? []) {
-    await processDocument(doc, profile);
-  }
-
-  return new Response(JSON.stringify({ ok: true, processed: documents?.length ?? 0 }), {
+  return new Response(JSON.stringify({ ok: true, document_id: doc.id }), {
     status: 200,
     headers: { ...corsHeaders, "Content-Type": "application/json" },
   });
