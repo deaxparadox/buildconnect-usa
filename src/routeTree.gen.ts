@@ -18,6 +18,7 @@ import { Route as AdminRouteRouteImport } from './routes/admin/route'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as ContractorSlugRouteImport } from './routes/contractor.$slug'
+import { Route as AuthenticatedDashboardRouteRouteImport } from './routes/_authenticated/dashboard/route'
 import { Route as AdminVerificationIndexRouteImport } from './routes/admin/verification/index'
 import { Route as AuthenticatedDashboardIndexRouteImport } from './routes/_authenticated/dashboard/index'
 import { Route as AdminVerificationContractorIdRouteImport } from './routes/admin/verification/$contractorId'
@@ -70,6 +71,12 @@ const ContractorSlugRoute = ContractorSlugRouteImport.update({
   path: '/contractor/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthenticatedDashboardRouteRoute =
+  AuthenticatedDashboardRouteRouteImport.update({
+    id: '/dashboard',
+    path: '/dashboard',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AdminVerificationIndexRoute = AdminVerificationIndexRouteImport.update({
   id: '/verification/',
   path: '/verification/',
@@ -77,9 +84,9 @@ const AdminVerificationIndexRoute = AdminVerificationIndexRouteImport.update({
 } as any)
 const AuthenticatedDashboardIndexRoute =
   AuthenticatedDashboardIndexRouteImport.update({
-    id: '/dashboard/',
-    path: '/dashboard/',
-    getParentRoute: () => AuthenticatedRouteRoute,
+    id: '/',
+    path: '/',
+    getParentRoute: () => AuthenticatedDashboardRouteRoute,
   } as any)
 const AdminVerificationContractorIdRoute =
   AdminVerificationContractorIdRouteImport.update({
@@ -89,27 +96,27 @@ const AdminVerificationContractorIdRoute =
   } as any)
 const AuthenticatedDashboardVerificationRoute =
   AuthenticatedDashboardVerificationRouteImport.update({
-    id: '/dashboard/verification',
-    path: '/dashboard/verification',
-    getParentRoute: () => AuthenticatedRouteRoute,
+    id: '/verification',
+    path: '/verification',
+    getParentRoute: () => AuthenticatedDashboardRouteRoute,
   } as any)
 const AuthenticatedDashboardPortfolioRoute =
   AuthenticatedDashboardPortfolioRouteImport.update({
-    id: '/dashboard/portfolio',
-    path: '/dashboard/portfolio',
-    getParentRoute: () => AuthenticatedRouteRoute,
+    id: '/portfolio',
+    path: '/portfolio',
+    getParentRoute: () => AuthenticatedDashboardRouteRoute,
   } as any)
 const AuthenticatedDashboardMessagesIndexRoute =
   AuthenticatedDashboardMessagesIndexRouteImport.update({
-    id: '/dashboard/messages/',
-    path: '/dashboard/messages/',
-    getParentRoute: () => AuthenticatedRouteRoute,
+    id: '/messages/',
+    path: '/messages/',
+    getParentRoute: () => AuthenticatedDashboardRouteRoute,
   } as any)
 const AuthenticatedDashboardMessagesConversationIdRoute =
   AuthenticatedDashboardMessagesConversationIdRouteImport.update({
-    id: '/dashboard/messages/$conversationId',
-    path: '/dashboard/messages/$conversationId',
-    getParentRoute: () => AuthenticatedRouteRoute,
+    id: '/messages/$conversationId',
+    path: '/messages/$conversationId',
+    getParentRoute: () => AuthenticatedDashboardRouteRoute,
   } as any)
 
 export interface FileRoutesByFullPath {
@@ -120,6 +127,7 @@ export interface FileRoutesByFullPath {
   '/feed': typeof FeedRoute
   '/pricing': typeof PricingRoute
   '/referrals': typeof ReferralsRoute
+  '/dashboard': typeof AuthenticatedDashboardRouteRouteWithChildren
   '/contractor/$slug': typeof ContractorSlugRoute
   '/dashboard/portfolio': typeof AuthenticatedDashboardPortfolioRoute
   '/dashboard/verification': typeof AuthenticatedDashboardVerificationRoute
@@ -156,6 +164,7 @@ export interface FileRoutesById {
   '/feed': typeof FeedRoute
   '/pricing': typeof PricingRoute
   '/referrals': typeof ReferralsRoute
+  '/_authenticated/dashboard': typeof AuthenticatedDashboardRouteRouteWithChildren
   '/contractor/$slug': typeof ContractorSlugRoute
   '/_authenticated/dashboard/portfolio': typeof AuthenticatedDashboardPortfolioRoute
   '/_authenticated/dashboard/verification': typeof AuthenticatedDashboardVerificationRoute
@@ -175,6 +184,7 @@ export interface FileRouteTypes {
     | '/feed'
     | '/pricing'
     | '/referrals'
+    | '/dashboard'
     | '/contractor/$slug'
     | '/dashboard/portfolio'
     | '/dashboard/verification'
@@ -210,6 +220,7 @@ export interface FileRouteTypes {
     | '/feed'
     | '/pricing'
     | '/referrals'
+    | '/_authenticated/dashboard'
     | '/contractor/$slug'
     | '/_authenticated/dashboard/portfolio'
     | '/_authenticated/dashboard/verification'
@@ -297,6 +308,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ContractorSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authenticated/dashboard': {
+      id: '/_authenticated/dashboard'
+      path: '/dashboard'
+      fullPath: '/dashboard'
+      preLoaderRoute: typeof AuthenticatedDashboardRouteRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/admin/verification/': {
       id: '/admin/verification/'
       path: '/verification'
@@ -306,10 +324,10 @@ declare module '@tanstack/react-router' {
     }
     '/_authenticated/dashboard/': {
       id: '/_authenticated/dashboard/'
-      path: '/dashboard'
+      path: '/'
       fullPath: '/dashboard/'
       preLoaderRoute: typeof AuthenticatedDashboardIndexRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
+      parentRoute: typeof AuthenticatedDashboardRouteRoute
     }
     '/admin/verification/$contractorId': {
       id: '/admin/verification/$contractorId'
@@ -320,36 +338,36 @@ declare module '@tanstack/react-router' {
     }
     '/_authenticated/dashboard/verification': {
       id: '/_authenticated/dashboard/verification'
-      path: '/dashboard/verification'
+      path: '/verification'
       fullPath: '/dashboard/verification'
       preLoaderRoute: typeof AuthenticatedDashboardVerificationRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
+      parentRoute: typeof AuthenticatedDashboardRouteRoute
     }
     '/_authenticated/dashboard/portfolio': {
       id: '/_authenticated/dashboard/portfolio'
-      path: '/dashboard/portfolio'
+      path: '/portfolio'
       fullPath: '/dashboard/portfolio'
       preLoaderRoute: typeof AuthenticatedDashboardPortfolioRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
+      parentRoute: typeof AuthenticatedDashboardRouteRoute
     }
     '/_authenticated/dashboard/messages/': {
       id: '/_authenticated/dashboard/messages/'
-      path: '/dashboard/messages'
+      path: '/messages'
       fullPath: '/dashboard/messages/'
       preLoaderRoute: typeof AuthenticatedDashboardMessagesIndexRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
+      parentRoute: typeof AuthenticatedDashboardRouteRoute
     }
     '/_authenticated/dashboard/messages/$conversationId': {
       id: '/_authenticated/dashboard/messages/$conversationId'
-      path: '/dashboard/messages/$conversationId'
+      path: '/messages/$conversationId'
       fullPath: '/dashboard/messages/$conversationId'
       preLoaderRoute: typeof AuthenticatedDashboardMessagesConversationIdRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
+      parentRoute: typeof AuthenticatedDashboardRouteRoute
     }
   }
 }
 
-interface AuthenticatedRouteRouteChildren {
+interface AuthenticatedDashboardRouteRouteChildren {
   AuthenticatedDashboardPortfolioRoute: typeof AuthenticatedDashboardPortfolioRoute
   AuthenticatedDashboardVerificationRoute: typeof AuthenticatedDashboardVerificationRoute
   AuthenticatedDashboardIndexRoute: typeof AuthenticatedDashboardIndexRoute
@@ -357,15 +375,30 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedDashboardMessagesIndexRoute: typeof AuthenticatedDashboardMessagesIndexRoute
 }
 
+const AuthenticatedDashboardRouteRouteChildren: AuthenticatedDashboardRouteRouteChildren =
+  {
+    AuthenticatedDashboardPortfolioRoute: AuthenticatedDashboardPortfolioRoute,
+    AuthenticatedDashboardVerificationRoute:
+      AuthenticatedDashboardVerificationRoute,
+    AuthenticatedDashboardIndexRoute: AuthenticatedDashboardIndexRoute,
+    AuthenticatedDashboardMessagesConversationIdRoute:
+      AuthenticatedDashboardMessagesConversationIdRoute,
+    AuthenticatedDashboardMessagesIndexRoute:
+      AuthenticatedDashboardMessagesIndexRoute,
+  }
+
+const AuthenticatedDashboardRouteRouteWithChildren =
+  AuthenticatedDashboardRouteRoute._addFileChildren(
+    AuthenticatedDashboardRouteRouteChildren,
+  )
+
+interface AuthenticatedRouteRouteChildren {
+  AuthenticatedDashboardRouteRoute: typeof AuthenticatedDashboardRouteRouteWithChildren
+}
+
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
-  AuthenticatedDashboardPortfolioRoute: AuthenticatedDashboardPortfolioRoute,
-  AuthenticatedDashboardVerificationRoute:
-    AuthenticatedDashboardVerificationRoute,
-  AuthenticatedDashboardIndexRoute: AuthenticatedDashboardIndexRoute,
-  AuthenticatedDashboardMessagesConversationIdRoute:
-    AuthenticatedDashboardMessagesConversationIdRoute,
-  AuthenticatedDashboardMessagesIndexRoute:
-    AuthenticatedDashboardMessagesIndexRoute,
+  AuthenticatedDashboardRouteRoute:
+    AuthenticatedDashboardRouteRouteWithChildren,
 }
 
 const AuthenticatedRouteRouteWithChildren =
