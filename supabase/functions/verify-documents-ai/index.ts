@@ -288,7 +288,13 @@ Deno.serve(async (req: Request): Promise<Response> => {
     });
   }
 
-  await Promise.all((documents ?? []).map((doc) => processDocument(doc, profile)));
+  // Sequential, not Promise.all: each document holds its full file bytes,
+  // a base64 copy, and a JSON request body in memory at once -- processing
+  // all of them concurrently exceeded the Edge Function isolate's memory
+  // limit on a real 6-document submission.
+  for (const doc of documents ?? []) {
+    await processDocument(doc, profile);
+  }
 
   return new Response(JSON.stringify({ ok: true, processed: documents?.length ?? 0 }), {
     status: 200,
