@@ -5,6 +5,7 @@ import {
   createRootRouteWithContext,
   useRouter,
   useNavigate,
+  useRouterState,
   HeadContent,
   Scripts,
 } from "@tanstack/react-router";
@@ -138,6 +139,7 @@ function SiteHeader() {
   const { count: unreadCount } = useTotalUnreadCount();
   const navigate = useNavigate();
   const qc = useQueryClient();
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
   const links = [
     { to: "/contractors", label: "Directory" },
     { to: "/feed", label: "Project Feed" },
@@ -153,6 +155,30 @@ function SiteHeader() {
     await supabase.auth.signOut();
     qc.clear();
     navigate({ to: "/" });
+  }
+
+  // The password-recovery link establishes a real (temporary) session, so
+  // the full signed-in nav would otherwise render here -- including a
+  // "Dashboard" link that lets someone navigate away before actually
+  // submitting a new password, leaving their forgotten password unchanged
+  // with no obvious sign anything's still incomplete. Logo-only, no way off
+  // the page except finishing the form.
+  if (pathname === "/auth/reset-password") {
+    return (
+      <header className="sticky top-0 z-50 border-b border-border bg-background/90 backdrop-blur">
+        <div className="container-app flex h-16 items-center">
+          <Link to="/" className="flex items-center gap-2">
+            <div className="flex h-8 w-8 items-center justify-center bg-primary text-primary-foreground">
+              <HardHat className="h-5 w-5" />
+            </div>
+            <span className="font-display text-lg font-bold tracking-tight">
+              BUILD<span className="text-gold">CONNECT</span>
+              <span className="ml-1 text-xs font-medium tracking-widest text-muted-foreground">USA</span>
+            </span>
+          </Link>
+        </div>
+      </header>
+    );
   }
 
   return (
