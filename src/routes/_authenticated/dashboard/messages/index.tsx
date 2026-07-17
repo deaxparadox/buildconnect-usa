@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2, MessageSquare } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
+import { useOwnMembershipTier } from "@/hooks/use-own-membership-tier";
 
 export const Route = createFileRoute("/_authenticated/dashboard/messages/")({
   head: () => ({ meta: [{ title: "Messages — BuildConnect USA" }] }),
@@ -34,6 +35,7 @@ type MessageRow = {
 
 function MessagesInbox() {
   const { user } = useAuth();
+  const { tier, isLoading: loadingTier } = useOwnMembershipTier();
   const myId = user?.id;
   const qc = useQueryClient();
 
@@ -141,7 +143,13 @@ function MessagesInbox() {
 
       <div className="mt-6 space-y-3">
         {(conversations ?? []).length === 0 ? (
-          <p className="text-muted-foreground">No conversations yet. Message a contractor from their profile to start one.</p>
+          loadingTier ? null : tier === "free" || tier === null ? (
+            <p className="text-muted-foreground">
+              No conversations yet. <Link to="/pricing" className="underline">Upgrade to message contractors</Link> to start a new conversation.
+            </p>
+          ) : (
+            <p className="text-muted-foreground">No conversations yet. Message a contractor from their profile to start one.</p>
+          )
         ) : (
           (conversations ?? []).map((conv) => {
             const otherUserId = conv.user_a_id === myId ? conv.user_b_id : conv.user_a_id;
