@@ -32,6 +32,12 @@ const SLOT_LABELS: Record<DocType, string> = {
   business_license: "Local business license",
 };
 
+const FLAG_LABELS: Record<string, string> = {
+  doc_type_mismatch: "This document doesn't look like the expected type",
+  license_number_mismatch: "License number on the document doesn't match what you typed",
+  expired: "This document appears to be expired",
+};
+
 function docLabel(filePath: string) {
   const basename = filePath.split("/").pop() ?? filePath;
   const dashIndex = basename.indexOf("-");
@@ -106,14 +112,17 @@ function DocumentRow({
         {aiResult?.status === "done" && (
           <div>
             {aiResult.flags.length > 0 && (
-              <p className="font-medium text-destructive">
-                Flags: {aiResult.flags.join(", ")}
-              </p>
+              <ul className="list-disc pl-4 font-medium text-destructive">
+                {aiResult.flags.map((flag) => (
+                  <li key={flag}>{FLAG_LABELS[flag] ?? flag}</li>
+                ))}
+              </ul>
             )}
             {aiResult.extracted && (
-              <p className="mt-1 text-muted-foreground">
-                Extracted: {JSON.stringify(aiResult.extracted)}
-              </p>
+              <div className="mt-1 text-muted-foreground">
+                <p>Name found on document: {(aiResult.extracted.name as string | null) ?? "Not found"}</p>
+                <p>License number found on document: {(aiResult.extracted.license_number as string | null) ?? "Not found"}</p>
+              </div>
             )}
           </div>
         )}
