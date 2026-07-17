@@ -45,6 +45,8 @@ function ProjectFeed() {
   const [hasMore, setHasMore] = useState(true);
   const [error, setError] = useState(false);
   const sentinelRef = useRef<HTMLDivElement | null>(null);
+  const fetchingRef = useRef(false);
+  const itemsRef = useRef<FeedItem[]>([]);
 
   useEffect(() => {
     fetchFeedPage(null)
@@ -60,36 +62,41 @@ function ProjectFeed() {
   }, []);
 
   useEffect(() => {
+    itemsRef.current = items;
+  }, [items]);
+
+  useEffect(() => {
     if (loadingInitial || !hasMore) return;
     const sentinel = sentinelRef.current;
     if (!sentinel) return;
 
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries[0]?.isIntersecting) {
-          setItems((current) => {
-            const last = current[current.length - 1];
-            if (!last || loadingMore) return current;
-            setLoadingMore(true);
-            fetchFeedPage({ created_at: last.created_at, id: last.id })
-              .then((page) => {
-                setItems((prev) => [...prev, ...page]);
-                setHasMore(page.length === PAGE_SIZE);
-              })
-              .catch((err) => {
-                toast.error(err instanceof Error ? err.message : "Failed to load more projects");
-                setHasMore(false);
-              })
-              .finally(() => setLoadingMore(false));
-            return current;
+        if (!entries[0]?.isIntersecting) return;
+        if (fetchingRef.current) return;
+        const last = itemsRef.current[itemsRef.current.length - 1];
+        if (!last) return;
+        fetchingRef.current = true;
+        setLoadingMore(true);
+        fetchFeedPage({ created_at: last.created_at, id: last.id })
+          .then((page) => {
+            setItems((prev) => [...prev, ...page]);
+            setHasMore(page.length === PAGE_SIZE);
+          })
+          .catch((err) => {
+            toast.error(err instanceof Error ? err.message : "Failed to load more projects");
+            setHasMore(false);
+          })
+          .finally(() => {
+            setLoadingMore(false);
+            fetchingRef.current = false;
           });
-        }
       },
       { rootMargin: "200px" },
     );
     observer.observe(sentinel);
     return () => observer.disconnect();
-  }, [loadingInitial, hasMore, loadingMore]);
+  }, [loadingInitial, hasMore]);
 
   if (loadingInitial) {
     return (
