@@ -21,6 +21,13 @@ create type public.project_feed_item as (
   slug text
 );
 
+-- get_project_feed sorts/keyset-paginates across ALL contractors, not one --
+-- the existing projects_contractor_created_at_idx (contractor_id, created_at
+-- desc) is built for the per-contractor lookup and can't support this global
+-- sort. Without this, every feed page load is a full-table scan + sort of
+-- projects, worse as it grows.
+create index projects_created_at_id_idx on public.projects (created_at desc, id desc);
+
 create or replace function public.get_project_feed(
   cursor_created_at timestamptz default null,
   cursor_id uuid default null,
