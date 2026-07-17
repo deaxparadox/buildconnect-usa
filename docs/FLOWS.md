@@ -30,7 +30,7 @@ Keep this updated as flows land or change — when a flow moves from ❌/🚧 to
 | Auth guard on protected routes | ✅ | `src/routes/_authenticated/route.tsx` | Redirects signed-out users away from `/dashboard`. |
 | Header reflects real auth state | ✅ | `src/routes/__root.tsx` | Shows Dashboard/Sign out when signed in, Sign in/Join when not — both desktop and mobile nav. |
 | Email confirmation | ⚠️ | Supabase Auth settings | Currently **disabled** for this dev project (so signups get an immediate session) — confirm intended setting before real users sign up; re-enabling changes the signup flow (no immediate session, needs email click). |
-| Forgot password / reset flow | ❌ | — | Confirmed 2026-07-15 (external issue report): `supabase.auth.resetPasswordForEmail()` is never called anywhere in the app, and there's no "Forgot password?" link, route, or form. A real user who forgets their password today has no self-service recovery path. See `TODO.md`. |
+| Forgot password / reset flow | ✅ | `/auth?mode=forgot`, `/auth/reset-password` | Fixed 2026-07-16 (`docs/specs/2026-07-16-forgot-password.md`). "Forgot password?" link on sign-in leads to a minimal email-only form (`resetPasswordForEmail()`), which emails a link to `/auth/reset-password` — that route listens for Supabase's `PASSWORD_RECOVERY` auth event and lets the user set a new password via `updateUser()`. Requires the redirect URL to be allowlisted in Supabase Dashboard → Authentication → URL Configuration for whichever origin is in use. |
 
 ## 2. Contractor Profile (own — `/dashboard`)
 

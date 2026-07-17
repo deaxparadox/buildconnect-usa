@@ -18,6 +18,7 @@ import { Route as AdminRouteRouteImport } from './routes/admin/route'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as ContractorSlugRouteImport } from './routes/contractor.$slug'
+import { Route as AuthResetPasswordRouteImport } from './routes/auth.reset-password'
 import { Route as AuthenticatedDashboardRouteRouteImport } from './routes/_authenticated/dashboard/route'
 import { Route as AdminVerificationIndexRouteImport } from './routes/admin/verification/index'
 import { Route as AuthenticatedDashboardIndexRouteImport } from './routes/_authenticated/dashboard/index'
@@ -71,6 +72,11 @@ const ContractorSlugRoute = ContractorSlugRouteImport.update({
   path: '/contractor/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthResetPasswordRoute = AuthResetPasswordRouteImport.update({
+  id: '/reset-password',
+  path: '/reset-password',
+  getParentRoute: () => AuthRoute,
+} as any)
 const AuthenticatedDashboardRouteRoute =
   AuthenticatedDashboardRouteRouteImport.update({
     id: '/dashboard',
@@ -122,12 +128,13 @@ const AuthenticatedDashboardMessagesConversationIdRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/admin': typeof AdminRouteRouteWithChildren
-  '/auth': typeof AuthRoute
+  '/auth': typeof AuthRouteWithChildren
   '/contractors': typeof ContractorsRoute
   '/feed': typeof FeedRoute
   '/pricing': typeof PricingRoute
   '/referrals': typeof ReferralsRoute
   '/dashboard': typeof AuthenticatedDashboardRouteRouteWithChildren
+  '/auth/reset-password': typeof AuthResetPasswordRoute
   '/contractor/$slug': typeof ContractorSlugRoute
   '/dashboard/portfolio': typeof AuthenticatedDashboardPortfolioRoute
   '/dashboard/verification': typeof AuthenticatedDashboardVerificationRoute
@@ -140,11 +147,12 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/admin': typeof AdminRouteRouteWithChildren
-  '/auth': typeof AuthRoute
+  '/auth': typeof AuthRouteWithChildren
   '/contractors': typeof ContractorsRoute
   '/feed': typeof FeedRoute
   '/pricing': typeof PricingRoute
   '/referrals': typeof ReferralsRoute
+  '/auth/reset-password': typeof AuthResetPasswordRoute
   '/contractor/$slug': typeof ContractorSlugRoute
   '/dashboard/portfolio': typeof AuthenticatedDashboardPortfolioRoute
   '/dashboard/verification': typeof AuthenticatedDashboardVerificationRoute
@@ -159,12 +167,13 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/admin': typeof AdminRouteRouteWithChildren
-  '/auth': typeof AuthRoute
+  '/auth': typeof AuthRouteWithChildren
   '/contractors': typeof ContractorsRoute
   '/feed': typeof FeedRoute
   '/pricing': typeof PricingRoute
   '/referrals': typeof ReferralsRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRouteRouteWithChildren
+  '/auth/reset-password': typeof AuthResetPasswordRoute
   '/contractor/$slug': typeof ContractorSlugRoute
   '/_authenticated/dashboard/portfolio': typeof AuthenticatedDashboardPortfolioRoute
   '/_authenticated/dashboard/verification': typeof AuthenticatedDashboardVerificationRoute
@@ -185,6 +194,7 @@ export interface FileRouteTypes {
     | '/pricing'
     | '/referrals'
     | '/dashboard'
+    | '/auth/reset-password'
     | '/contractor/$slug'
     | '/dashboard/portfolio'
     | '/dashboard/verification'
@@ -202,6 +212,7 @@ export interface FileRouteTypes {
     | '/feed'
     | '/pricing'
     | '/referrals'
+    | '/auth/reset-password'
     | '/contractor/$slug'
     | '/dashboard/portfolio'
     | '/dashboard/verification'
@@ -221,6 +232,7 @@ export interface FileRouteTypes {
     | '/pricing'
     | '/referrals'
     | '/_authenticated/dashboard'
+    | '/auth/reset-password'
     | '/contractor/$slug'
     | '/_authenticated/dashboard/portfolio'
     | '/_authenticated/dashboard/verification'
@@ -235,7 +247,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AdminRouteRoute: typeof AdminRouteRouteWithChildren
-  AuthRoute: typeof AuthRoute
+  AuthRoute: typeof AuthRouteWithChildren
   ContractorsRoute: typeof ContractorsRoute
   FeedRoute: typeof FeedRoute
   PricingRoute: typeof PricingRoute
@@ -307,6 +319,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/contractor/$slug'
       preLoaderRoute: typeof ContractorSlugRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/auth/reset-password': {
+      id: '/auth/reset-password'
+      path: '/reset-password'
+      fullPath: '/auth/reset-password'
+      preLoaderRoute: typeof AuthResetPasswordRouteImport
+      parentRoute: typeof AuthRoute
     }
     '/_authenticated/dashboard': {
       id: '/_authenticated/dashboard'
@@ -418,11 +437,21 @@ const AdminRouteRouteWithChildren = AdminRouteRoute._addFileChildren(
   AdminRouteRouteChildren,
 )
 
+interface AuthRouteChildren {
+  AuthResetPasswordRoute: typeof AuthResetPasswordRoute
+}
+
+const AuthRouteChildren: AuthRouteChildren = {
+  AuthResetPasswordRoute: AuthResetPasswordRoute,
+}
+
+const AuthRouteWithChildren = AuthRoute._addFileChildren(AuthRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AdminRouteRoute: AdminRouteRouteWithChildren,
-  AuthRoute: AuthRoute,
+  AuthRoute: AuthRouteWithChildren,
   ContractorsRoute: ContractorsRoute,
   FeedRoute: FeedRoute,
   PricingRoute: PricingRoute,
