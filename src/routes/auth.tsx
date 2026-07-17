@@ -16,7 +16,7 @@ import {
 } from "@/components/ui/select";
 
 const authSearch = z.object({
-  mode: z.enum(["signin", "signup"]).optional().default("signin"),
+  mode: z.enum(["signin", "signup", "forgot"]).optional().default("signin"),
 });
 
 export const Route = createFileRoute("/auth")({
@@ -44,12 +44,14 @@ function AuthPage() {
   const { mode } = Route.useSearch();
   const navigate = useNavigate();
   const isSignup = mode === "signup";
+  const isForgot = mode === "forgot";
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [fullName, setFullName] = useState("");
   const [role, setRole] = useState("contractor");
   const [loading, setLoading] = useState(false);
+  const [resetEmailSent, setResetEmailSent] = useState(false);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
@@ -86,6 +88,22 @@ function AuthPage() {
     }
   }
 
+  async function handleForgotPassword(e: React.FormEvent) {
+    e.preventDefault();
+    setLoading(true);
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(email, {
+        redirectTo: `${window.location.origin}/auth/reset-password`,
+      });
+      if (error) throw error;
+      setResetEmailSent(true);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not send reset link");
+    } finally {
+      setLoading(false);
+    }
+  }
+
   async function handleGoogle() {
     setLoading(true);
     try {
@@ -102,6 +120,52 @@ function AuthPage() {
       toast.error(err instanceof Error ? err.message : "Google sign-in failed");
       setLoading(false);
     }
+  }
+
+  if (isForgot) {
+    return (
+      <div className="container-app flex min-h-[80vh] items-center justify-center py-16">
+        <div className="w-full max-w-md border border-border bg-card p-8">
+          <div className="flex items-center gap-2">
+            <div className="flex h-8 w-8 items-center justify-center bg-gold text-gold-foreground">
+              <HardHat className="h-5 w-5" />
+            </div>
+            <span className="font-display text-lg font-bold uppercase tracking-tight">
+              Build<span className="text-gold">Connect</span>
+            </span>
+          </div>
+          <h1 className="mt-6 font-display text-3xl font-bold uppercase">Reset your password</h1>
+
+          {resetEmailSent ? (
+            <p className="mt-4 text-sm text-muted-foreground">
+              If an account exists for that email, we've sent a password reset link. Check your inbox.
+            </p>
+          ) : (
+            <>
+              <p className="mt-2 text-sm text-muted-foreground">
+                Enter your email and we'll send you a link to reset your password.
+              </p>
+              <form onSubmit={handleForgotPassword} className="mt-6 space-y-4">
+                <div>
+                  <Label htmlFor="email">Email</Label>
+                  <Input id="email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+                </div>
+                <Button type="submit" className="w-full bg-gold text-gold-foreground hover:bg-gold/90" disabled={loading}>
+                  {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                  Send reset link
+                </Button>
+              </form>
+            </>
+          )}
+
+          <p className="mt-6 text-center text-sm text-muted-foreground">
+            <Link to="/auth" search={{ mode: "signin" }} className="font-medium text-foreground underline">
+              Back to sign in
+            </Link>
+          </p>
+        </div>
+      </div>
+    );
   }
 
   return (
@@ -182,6 +246,17 @@ function AuthPage() {
               onChange={(e) => setPassword(e.target.value)}
             />
           </div>
+          {!isSignup && (
+            <div className="text-right">
+              <Link
+                to="/auth"
+                search={{ mode: "forgot" }}
+                className="text-sm text-muted-foreground underline hover:text-foreground"
+              >
+                Forgot password?
+              </Link>
+            </div>
+          )}
           <Button type="submit" className="w-full bg-gold text-gold-foreground hover:bg-gold/90" disabled={loading}>
             {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             {isSignup ? "Create account" : "Sign in"}
