@@ -34,7 +34,7 @@ type MessageRow = {
 };
 
 function MessagesInbox() {
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const { tier, isLoading: loadingTier } = useOwnMembershipTier();
   const myId = user?.id;
   const qc = useQueryClient();
@@ -143,7 +143,7 @@ function MessagesInbox() {
 
       <div className="mt-6 space-y-3">
         {(conversations ?? []).length === 0 ? (
-          loadingTier ? null : tier === "free" || tier === null ? (
+          authLoading || loadingTier ? null : tier === "free" || tier === null ? (
             <p className="text-muted-foreground">
               No conversations yet. <Link to="/pricing" className="underline">Upgrade to message contractors</Link> to start a new conversation.
             </p>
