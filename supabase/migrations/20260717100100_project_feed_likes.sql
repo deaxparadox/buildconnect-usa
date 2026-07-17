@@ -8,6 +8,8 @@ create table public.project_likes (
   primary key (project_id, user_id)
 );
 
+alter table public.project_likes enable row level security;
+
 -- Zero direct grants -- RPC-only, matching the newer, stricter convention
 -- this codebase already established for verification_document_ai_results
 -- (as opposed to the older, looser contractor_trades direct-grant style).
