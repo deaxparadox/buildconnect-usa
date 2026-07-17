@@ -3,6 +3,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/use-auth";
 
 export const Route = createFileRoute("/feed")({
   head: () => ({
@@ -24,6 +25,8 @@ interface FeedItem {
   company_name: string;
   logo_url: string | null;
   slug: string;
+  like_count: number;
+  liked_by_me: boolean;
 }
 
 const PAGE_SIZE = 20;
@@ -39,14 +42,37 @@ async function fetchFeedPage(cursor: { created_at: string; id: string } | null):
 }
 
 function ProjectFeed() {
+  const { user, loading: authLoading } = useAuth();
   const [items, setItems] = useState<FeedItem[]>([]);
   const [loadingInitial, setLoadingInitial] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [hasMore, setHasMore] = useState(true);
   const [error, setError] = useState(false);
+  const [togglingLikeId, setTogglingLikeId] = useState<string | null>(null);
   const sentinelRef = useRef<HTMLDivElement | null>(null);
   const fetchingRef = useRef(false);
   const itemsRef = useRef<FeedItem[]>([]);
+
+  async function handleToggleLike(projectId: string) {
+    setTogglingLikeId(projectId);
+    try {
+      const { data: nowLiked, error: toggleError } = await (supabase as any).rpc("toggle_project_like", {
+        p_project_id: projectId,
+      });
+      if (toggleError) throw toggleError;
+      setItems((prev) =>
+        prev.map((item) =>
+          item.id === projectId
+            ? { ...item, liked_by_me: nowLiked, like_count: item.like_count + (nowLiked ? 1 : -1) }
+            : item,
+        ),
+      );
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to update like");
+    } finally {
+      setTogglingLikeId(null);
+    }
+  }
 
   useEffect(() => {
     fetchFeedPage(null)
@@ -139,6 +165,25 @@ function ProjectFeed() {
                     <img src={photo.photo_url} alt={item.title} className="h-24 w-24 object-cover" />
                   </a>
                 ))}
+              </div>
+              <div className="mt-3">
+                {authLoading ? null : user ? (
+                  <button
+                    onClick={() => handleToggleLike(item.id)}
+                    disabled={togglingLikeId === item.id}
+                    className="text-sm text-muted-foreground hover:text-foreground"
+                  >
+                    {item.liked_by_me ? "♥" : "♡"} {item.like_count}
+                  </button>
+                ) : (
+                  <Link
+                    to="/auth"
+                    search={{ mode: "signin" }}
+                    className="text-sm text-muted-foreground underline hover:text-foreground"
+                  >
+                    ♡ {item.like_count} — Sign in to like
+                  </Link>
+                )}
               </div>
             </div>
           ))}
