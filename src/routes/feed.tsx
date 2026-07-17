@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Loader2 } from "lucide-react";
+import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/feed")({
@@ -42,6 +43,7 @@ function ProjectFeed() {
   const [loadingInitial, setLoadingInitial] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [hasMore, setHasMore] = useState(true);
+  const [error, setError] = useState(false);
   const sentinelRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -49,6 +51,10 @@ function ProjectFeed() {
       .then((page) => {
         setItems(page);
         setHasMore(page.length === PAGE_SIZE);
+      })
+      .catch((err) => {
+        toast.error(err instanceof Error ? err.message : "Failed to load the feed");
+        setError(true);
       })
       .finally(() => setLoadingInitial(false));
   }, []);
@@ -69,6 +75,10 @@ function ProjectFeed() {
               .then((page) => {
                 setItems((prev) => [...prev, ...page]);
                 setHasMore(page.length === PAGE_SIZE);
+              })
+              .catch((err) => {
+                toast.error(err instanceof Error ? err.message : "Failed to load more projects");
+                setHasMore(false);
               })
               .finally(() => setLoadingMore(false));
             return current;
@@ -96,7 +106,9 @@ function ProjectFeed() {
         Photos, before/afters, and jobsite updates from contractors on the network.
       </p>
 
-      {items.length === 0 ? (
+      {error ? (
+        <p className="mt-8 text-destructive">Something went wrong loading the feed. Please try again.</p>
+      ) : items.length === 0 ? (
         <p className="mt-8 text-muted-foreground">No projects yet.</p>
       ) : (
         <div className="mt-8 space-y-6">
