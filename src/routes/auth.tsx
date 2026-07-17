@@ -40,6 +40,36 @@ const ROLES = [
   { value: "homeowner", label: "Homeowner" },
 ];
 
+type PasswordStrength = "weak" | "fair" | "good" | "strong";
+
+const STRENGTH_LABELS: Record<PasswordStrength, string> = {
+  weak: "Weak",
+  fair: "Fair",
+  good: "Good",
+  strong: "Strong",
+};
+
+const STRENGTH_COLORS: Record<PasswordStrength, string> = {
+  weak: "text-red-600",
+  fair: "text-orange-600",
+  good: "text-yellow-600",
+  strong: "text-green-600",
+};
+
+function getPasswordStrength(password: string): PasswordStrength {
+  let score = 0;
+  if (password.length >= 8) score++;
+  if (/[a-z]/.test(password)) score++;
+  if (/[A-Z]/.test(password)) score++;
+  if (/[0-9]/.test(password)) score++;
+  if (/[^a-zA-Z0-9]/.test(password)) score++;
+
+  if (score <= 2) return "weak";
+  if (score === 3) return "fair";
+  if (score === 4) return "good";
+  return "strong";
+}
+
 function AuthPage() {
   const { mode } = Route.useSearch();
   const navigate = useNavigate();
@@ -246,6 +276,11 @@ function AuthPage() {
               onChange={(e) => setPassword(e.target.value)}
             />
           </div>
+          {isSignup && password.length > 0 && (
+            <p className={`text-xs ${STRENGTH_COLORS[getPasswordStrength(password)]}`}>
+              Password strength: {STRENGTH_LABELS[getPasswordStrength(password)]}
+            </p>
+          )}
           {!isSignup && (
             <div className="text-right">
               <Link
