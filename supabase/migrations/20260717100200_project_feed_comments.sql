@@ -78,6 +78,9 @@ language plpgsql security definer set search_path=public as $$
 declare
   target public.project_comments;
 begin
+  if auth.uid() is null then
+    raise exception 'must be signed in to delete a comment';
+  end if;
   select * into target from public.project_comments where id = p_comment_id;
   if target.id is null then
     raise exception 'comment not found';
