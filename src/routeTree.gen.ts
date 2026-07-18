@@ -24,6 +24,7 @@ import { Route as AdminVerificationIndexRouteImport } from './routes/admin/verif
 import { Route as AuthenticatedDashboardIndexRouteImport } from './routes/_authenticated/dashboard/index'
 import { Route as AdminVerificationContractorIdRouteImport } from './routes/admin/verification/$contractorId'
 import { Route as AuthenticatedDashboardVerificationRouteImport } from './routes/_authenticated/dashboard/verification'
+import { Route as AuthenticatedDashboardSavedRouteImport } from './routes/_authenticated/dashboard/saved'
 import { Route as AuthenticatedDashboardPortfolioRouteImport } from './routes/_authenticated/dashboard/portfolio'
 import { Route as AuthenticatedDashboardMessagesIndexRouteImport } from './routes/_authenticated/dashboard/messages/index'
 import { Route as AuthenticatedDashboardMessagesConversationIdRouteImport } from './routes/_authenticated/dashboard/messages/$conversationId'
@@ -106,6 +107,12 @@ const AuthenticatedDashboardVerificationRoute =
     path: '/verification',
     getParentRoute: () => AuthenticatedDashboardRouteRoute,
   } as any)
+const AuthenticatedDashboardSavedRoute =
+  AuthenticatedDashboardSavedRouteImport.update({
+    id: '/saved',
+    path: '/saved',
+    getParentRoute: () => AuthenticatedDashboardRouteRoute,
+  } as any)
 const AuthenticatedDashboardPortfolioRoute =
   AuthenticatedDashboardPortfolioRouteImport.update({
     id: '/portfolio',
@@ -137,6 +144,7 @@ export interface FileRoutesByFullPath {
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/contractor/$slug': typeof ContractorSlugRoute
   '/dashboard/portfolio': typeof AuthenticatedDashboardPortfolioRoute
+  '/dashboard/saved': typeof AuthenticatedDashboardSavedRoute
   '/dashboard/verification': typeof AuthenticatedDashboardVerificationRoute
   '/admin/verification/$contractorId': typeof AdminVerificationContractorIdRoute
   '/dashboard/': typeof AuthenticatedDashboardIndexRoute
@@ -155,6 +163,7 @@ export interface FileRoutesByTo {
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/contractor/$slug': typeof ContractorSlugRoute
   '/dashboard/portfolio': typeof AuthenticatedDashboardPortfolioRoute
+  '/dashboard/saved': typeof AuthenticatedDashboardSavedRoute
   '/dashboard/verification': typeof AuthenticatedDashboardVerificationRoute
   '/admin/verification/$contractorId': typeof AdminVerificationContractorIdRoute
   '/dashboard': typeof AuthenticatedDashboardIndexRoute
@@ -176,6 +185,7 @@ export interface FileRoutesById {
   '/auth_/reset-password': typeof AuthResetPasswordRoute
   '/contractor/$slug': typeof ContractorSlugRoute
   '/_authenticated/dashboard/portfolio': typeof AuthenticatedDashboardPortfolioRoute
+  '/_authenticated/dashboard/saved': typeof AuthenticatedDashboardSavedRoute
   '/_authenticated/dashboard/verification': typeof AuthenticatedDashboardVerificationRoute
   '/admin/verification/$contractorId': typeof AdminVerificationContractorIdRoute
   '/_authenticated/dashboard/': typeof AuthenticatedDashboardIndexRoute
@@ -197,6 +207,7 @@ export interface FileRouteTypes {
     | '/auth/reset-password'
     | '/contractor/$slug'
     | '/dashboard/portfolio'
+    | '/dashboard/saved'
     | '/dashboard/verification'
     | '/admin/verification/$contractorId'
     | '/dashboard/'
@@ -215,6 +226,7 @@ export interface FileRouteTypes {
     | '/auth/reset-password'
     | '/contractor/$slug'
     | '/dashboard/portfolio'
+    | '/dashboard/saved'
     | '/dashboard/verification'
     | '/admin/verification/$contractorId'
     | '/dashboard'
@@ -235,6 +247,7 @@ export interface FileRouteTypes {
     | '/auth_/reset-password'
     | '/contractor/$slug'
     | '/_authenticated/dashboard/portfolio'
+    | '/_authenticated/dashboard/saved'
     | '/_authenticated/dashboard/verification'
     | '/admin/verification/$contractorId'
     | '/_authenticated/dashboard/'
@@ -363,6 +376,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedDashboardVerificationRouteImport
       parentRoute: typeof AuthenticatedDashboardRouteRoute
     }
+    '/_authenticated/dashboard/saved': {
+      id: '/_authenticated/dashboard/saved'
+      path: '/saved'
+      fullPath: '/dashboard/saved'
+      preLoaderRoute: typeof AuthenticatedDashboardSavedRouteImport
+      parentRoute: typeof AuthenticatedDashboardRouteRoute
+    }
     '/_authenticated/dashboard/portfolio': {
       id: '/_authenticated/dashboard/portfolio'
       path: '/portfolio'
@@ -389,6 +409,7 @@ declare module '@tanstack/react-router' {
 
 interface AuthenticatedDashboardRouteRouteChildren {
   AuthenticatedDashboardPortfolioRoute: typeof AuthenticatedDashboardPortfolioRoute
+  AuthenticatedDashboardSavedRoute: typeof AuthenticatedDashboardSavedRoute
   AuthenticatedDashboardVerificationRoute: typeof AuthenticatedDashboardVerificationRoute
   AuthenticatedDashboardIndexRoute: typeof AuthenticatedDashboardIndexRoute
   AuthenticatedDashboardMessagesConversationIdRoute: typeof AuthenticatedDashboardMessagesConversationIdRoute
@@ -398,6 +419,7 @@ interface AuthenticatedDashboardRouteRouteChildren {
 const AuthenticatedDashboardRouteRouteChildren: AuthenticatedDashboardRouteRouteChildren =
   {
     AuthenticatedDashboardPortfolioRoute: AuthenticatedDashboardPortfolioRoute,
+    AuthenticatedDashboardSavedRoute: AuthenticatedDashboardSavedRoute,
     AuthenticatedDashboardVerificationRoute:
       AuthenticatedDashboardVerificationRoute,
     AuthenticatedDashboardIndexRoute: AuthenticatedDashboardIndexRoute,
