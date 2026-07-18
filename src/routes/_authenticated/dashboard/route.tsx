@@ -5,6 +5,7 @@ const SUB_NAV_LINKS = [
   { to: "/dashboard/verification", label: "Verification" },
   { to: "/dashboard/portfolio", label: "Portfolio" },
   { to: "/dashboard/messages", label: "Messages" },
+  { to: "/dashboard/saved", label: "Saved" },
 ] as const;
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
