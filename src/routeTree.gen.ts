@@ -17,6 +17,7 @@ import { Route as AuthRouteImport } from './routes/auth'
 import { Route as AdminRouteRouteImport } from './routes/admin/route'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AdminIndexRouteImport } from './routes/admin/index'
 import { Route as ContractorSlugRouteImport } from './routes/contractor.$slug'
 import { Route as AuthResetPasswordRouteImport } from './routes/auth_.reset-password'
 import { Route as AuthenticatedDashboardRouteRouteImport } from './routes/_authenticated/dashboard/route'
@@ -67,6 +68,11 @@ const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
+} as any)
+const AdminIndexRoute = AdminIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AdminRouteRoute,
 } as any)
 const ContractorSlugRoute = ContractorSlugRouteImport.update({
   id: '/contractor/$slug',
@@ -143,6 +149,7 @@ export interface FileRoutesByFullPath {
   '/dashboard': typeof AuthenticatedDashboardRouteRouteWithChildren
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/contractor/$slug': typeof ContractorSlugRoute
+  '/admin/': typeof AdminIndexRoute
   '/dashboard/portfolio': typeof AuthenticatedDashboardPortfolioRoute
   '/dashboard/saved': typeof AuthenticatedDashboardSavedRoute
   '/dashboard/verification': typeof AuthenticatedDashboardVerificationRoute
@@ -154,7 +161,6 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/admin': typeof AdminRouteRouteWithChildren
   '/auth': typeof AuthRoute
   '/contractors': typeof ContractorsRoute
   '/feed': typeof FeedRoute
@@ -162,6 +168,7 @@ export interface FileRoutesByTo {
   '/referrals': typeof ReferralsRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/contractor/$slug': typeof ContractorSlugRoute
+  '/admin': typeof AdminIndexRoute
   '/dashboard/portfolio': typeof AuthenticatedDashboardPortfolioRoute
   '/dashboard/saved': typeof AuthenticatedDashboardSavedRoute
   '/dashboard/verification': typeof AuthenticatedDashboardVerificationRoute
@@ -184,6 +191,7 @@ export interface FileRoutesById {
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRouteRouteWithChildren
   '/auth_/reset-password': typeof AuthResetPasswordRoute
   '/contractor/$slug': typeof ContractorSlugRoute
+  '/admin/': typeof AdminIndexRoute
   '/_authenticated/dashboard/portfolio': typeof AuthenticatedDashboardPortfolioRoute
   '/_authenticated/dashboard/saved': typeof AuthenticatedDashboardSavedRoute
   '/_authenticated/dashboard/verification': typeof AuthenticatedDashboardVerificationRoute
@@ -206,6 +214,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/auth/reset-password'
     | '/contractor/$slug'
+    | '/admin/'
     | '/dashboard/portfolio'
     | '/dashboard/saved'
     | '/dashboard/verification'
@@ -217,7 +226,6 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
-    | '/admin'
     | '/auth'
     | '/contractors'
     | '/feed'
@@ -225,6 +233,7 @@ export interface FileRouteTypes {
     | '/referrals'
     | '/auth/reset-password'
     | '/contractor/$slug'
+    | '/admin'
     | '/dashboard/portfolio'
     | '/dashboard/saved'
     | '/dashboard/verification'
@@ -246,6 +255,7 @@ export interface FileRouteTypes {
     | '/_authenticated/dashboard'
     | '/auth_/reset-password'
     | '/contractor/$slug'
+    | '/admin/'
     | '/_authenticated/dashboard/portfolio'
     | '/_authenticated/dashboard/saved'
     | '/_authenticated/dashboard/verification'
@@ -326,6 +336,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/admin/': {
+      id: '/admin/'
+      path: '/'
+      fullPath: '/admin/'
+      preLoaderRoute: typeof AdminIndexRouteImport
+      parentRoute: typeof AdminRouteRoute
     }
     '/contractor/$slug': {
       id: '/contractor/$slug'
@@ -447,11 +464,13 @@ const AuthenticatedRouteRouteWithChildren =
   AuthenticatedRouteRoute._addFileChildren(AuthenticatedRouteRouteChildren)
 
 interface AdminRouteRouteChildren {
+  AdminIndexRoute: typeof AdminIndexRoute
   AdminVerificationContractorIdRoute: typeof AdminVerificationContractorIdRoute
   AdminVerificationIndexRoute: typeof AdminVerificationIndexRoute
 }
 
 const AdminRouteRouteChildren: AdminRouteRouteChildren = {
+  AdminIndexRoute: AdminIndexRoute,
   AdminVerificationContractorIdRoute: AdminVerificationContractorIdRoute,
   AdminVerificationIndexRoute: AdminVerificationIndexRoute,
 }
