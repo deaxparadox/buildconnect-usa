@@ -18,6 +18,7 @@ import { reportLovableError } from "../lib/lovable-error-reporting";
 import { useAuth } from "@/hooks/use-auth";
 import { useIsAdmin } from "@/hooks/use-is-admin";
 import { useTotalUnreadCount } from "@/hooks/use-unread-count";
+import { NotificationBell } from "@/components/notification-bell";
 import { supabase } from "@/integrations/supabase/client";
 import { Toaster } from "@/components/ui/sonner";
 
@@ -235,6 +236,7 @@ function SiteHeader() {
                   </span>
                 )}
               </Link>
+              <NotificationBell />
               <button
                 onClick={handleSignOut}
                 className="inline-flex items-center justify-center bg-gold px-4 py-2 text-sm font-semibold text-gold-foreground transition-transform hover:-translate-y-0.5"
@@ -314,6 +316,9 @@ function SiteHeader() {
                       </span>
                     )}
                   </Link>
+                  <div className="flex items-center justify-center">
+                    <NotificationBell />
+                  </div>
                   <button
                     onClick={() => { handleSignOut(); setOpen(false); }}
                     className="flex-1 bg-gold px-4 py-2 text-center text-sm font-semibold text-gold-foreground"
