@@ -5,6 +5,7 @@ const SUB_NAV_LINKS = [
   { to: "/admin", label: "Overview" },
   { to: "/admin/verification", label: "Verification" },
   { to: "/admin/moderation", label: "Moderation" },
+  { to: "/admin/users", label: "Users" },
 ] as const;
 
 export const Route = createFileRoute("/admin")({

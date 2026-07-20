@@ -20,6 +20,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdminIndexRouteImport } from './routes/admin/index'
 import { Route as ContractorSlugRouteImport } from './routes/contractor.$slug'
 import { Route as AuthResetPasswordRouteImport } from './routes/auth_.reset-password'
+import { Route as AdminUsersRouteImport } from './routes/admin/users'
 import { Route as AdminModerationRouteImport } from './routes/admin/moderation'
 import { Route as AuthenticatedDashboardRouteRouteImport } from './routes/_authenticated/dashboard/route'
 import { Route as AdminVerificationIndexRouteImport } from './routes/admin/verification/index'
@@ -84,6 +85,11 @@ const AuthResetPasswordRoute = AuthResetPasswordRouteImport.update({
   id: '/auth_/reset-password',
   path: '/auth/reset-password',
   getParentRoute: () => rootRouteImport,
+} as any)
+const AdminUsersRoute = AdminUsersRouteImport.update({
+  id: '/users',
+  path: '/users',
+  getParentRoute: () => AdminRouteRoute,
 } as any)
 const AdminModerationRoute = AdminModerationRouteImport.update({
   id: '/moderation',
@@ -154,6 +160,7 @@ export interface FileRoutesByFullPath {
   '/referrals': typeof ReferralsRoute
   '/dashboard': typeof AuthenticatedDashboardRouteRouteWithChildren
   '/admin/moderation': typeof AdminModerationRoute
+  '/admin/users': typeof AdminUsersRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/contractor/$slug': typeof ContractorSlugRoute
   '/admin/': typeof AdminIndexRoute
@@ -174,6 +181,7 @@ export interface FileRoutesByTo {
   '/pricing': typeof PricingRoute
   '/referrals': typeof ReferralsRoute
   '/admin/moderation': typeof AdminModerationRoute
+  '/admin/users': typeof AdminUsersRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/contractor/$slug': typeof ContractorSlugRoute
   '/admin': typeof AdminIndexRoute
@@ -198,6 +206,7 @@ export interface FileRoutesById {
   '/referrals': typeof ReferralsRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRouteRouteWithChildren
   '/admin/moderation': typeof AdminModerationRoute
+  '/admin/users': typeof AdminUsersRoute
   '/auth_/reset-password': typeof AuthResetPasswordRoute
   '/contractor/$slug': typeof ContractorSlugRoute
   '/admin/': typeof AdminIndexRoute
@@ -222,6 +231,7 @@ export interface FileRouteTypes {
     | '/referrals'
     | '/dashboard'
     | '/admin/moderation'
+    | '/admin/users'
     | '/auth/reset-password'
     | '/contractor/$slug'
     | '/admin/'
@@ -242,6 +252,7 @@ export interface FileRouteTypes {
     | '/pricing'
     | '/referrals'
     | '/admin/moderation'
+    | '/admin/users'
     | '/auth/reset-password'
     | '/contractor/$slug'
     | '/admin'
@@ -265,6 +276,7 @@ export interface FileRouteTypes {
     | '/referrals'
     | '/_authenticated/dashboard'
     | '/admin/moderation'
+    | '/admin/users'
     | '/auth_/reset-password'
     | '/contractor/$slug'
     | '/admin/'
@@ -369,6 +381,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/auth/reset-password'
       preLoaderRoute: typeof AuthResetPasswordRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/admin/users': {
+      id: '/admin/users'
+      path: '/users'
+      fullPath: '/admin/users'
+      preLoaderRoute: typeof AdminUsersRouteImport
+      parentRoute: typeof AdminRouteRoute
     }
     '/admin/moderation': {
       id: '/admin/moderation'
@@ -484,6 +503,7 @@ const AuthenticatedRouteRouteWithChildren =
 
 interface AdminRouteRouteChildren {
   AdminModerationRoute: typeof AdminModerationRoute
+  AdminUsersRoute: typeof AdminUsersRoute
   AdminIndexRoute: typeof AdminIndexRoute
   AdminVerificationContractorIdRoute: typeof AdminVerificationContractorIdRoute
   AdminVerificationIndexRoute: typeof AdminVerificationIndexRoute
@@ -491,6 +511,7 @@ interface AdminRouteRouteChildren {
 
 const AdminRouteRouteChildren: AdminRouteRouteChildren = {
   AdminModerationRoute: AdminModerationRoute,
+  AdminUsersRoute: AdminUsersRoute,
   AdminIndexRoute: AdminIndexRoute,
   AdminVerificationContractorIdRoute: AdminVerificationContractorIdRoute,
   AdminVerificationIndexRoute: AdminVerificationIndexRoute,
