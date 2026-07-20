@@ -8,7 +8,7 @@ create type public.admin_contractor_row as (
   contact_email text,
   login_email text,
   slug text,
-  city text,
+  city_id uuid,
   state text,
   verification_status public.verification_status,
   membership_tier public.membership_tier,
@@ -25,7 +25,7 @@ begin
   end if;
 
   return query
-  select cp.id, cp.user_id, cp.company_name, cp.email, u.email, cp.slug, cp.city, cp.state,
+  select cp.id, cp.user_id, cp.company_name, cp.email, u.email, cp.slug, cp.city_id, cp.state,
          cp.verification_status, cp.membership_tier, cp.featured, cp.created_at
   from public.contractor_profiles cp
   join auth.users u on u.id = cp.user_id
