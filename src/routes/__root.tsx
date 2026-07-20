@@ -218,7 +218,7 @@ function SiteHeader() {
               </Link>
               {isAdmin && (
                 <Link
-                  to="/admin/verification"
+                  to="/admin"
                   className="text-sm font-medium text-foreground/80 hover:text-foreground"
                 >
                   Admin
@@ -295,7 +295,7 @@ function SiteHeader() {
                   </Link>
                   {isAdmin && (
                     <Link
-                      to="/admin/verification"
+                      to="/admin"
                       onClick={() => setOpen(false)}
                       className="flex-1 border border-border px-4 py-2 text-center text-sm font-medium"
                     >

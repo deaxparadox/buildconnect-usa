@@ -38,3 +38,6 @@ supabase/.temp/
 *.njsproj
 *.sln
 *.sw?
+
+# Subagent-driven-development scratch (briefs, reports, review diffs, progress ledger)
+.superpowers/sdd/
