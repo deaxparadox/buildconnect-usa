@@ -114,6 +114,10 @@ function AdminUsers() {
     <div className="container-app py-12 max-w-4xl">
       <h1 className="mt-4 font-display text-3xl font-bold uppercase">Users ({filtered.length})</h1>
 
+      <p className="mt-4 text-sm text-muted-foreground">
+        <span className="font-semibold">Note:</span> Manually changing membership tier here bypasses Stripe checkout. Future Stripe webhook events (renewal, cancellation, etc.) for that contractor may silently revert manual changes.
+      </p>
+
       <input
         type="text"
         value={search}
@@ -136,7 +140,7 @@ function AdminUsers() {
                 <Link to="/contractor/$slug" params={{ slug: c.slug }} className="font-medium hover:underline">
                   {c.company_name}
                 </Link>
-                <p className="text-sm text-muted-foreground">{c.login_email}</p>
+                <p className="text-sm text-muted-foreground">Account: {c.login_email}</p>
                 <p className="text-sm text-muted-foreground">
                   {cityName}
                   {cityName && c.state ? ", " : ""}
