@@ -1,8 +1,9 @@
 # Notifications — Design Spec
 
 **Date:** 2026-07-18
+**Last revised:** 2026-07-20 (updated after pull — project feed all 4 sub-projects done, timestamps fixed, table names corrected)
 **Status:** Planned — not yet implemented.
-**Depends on:** Project Feed comments + saves (sub-projects 3 & 4) should be done first so their events can be included in the notification triggers from day one.
+**Depends on:** ✅ Project Feed (all 4 sub-projects) is **complete** — likes, comments, saves are all live. Admin overview page is also done. Ready to implement notifications.
 
 ---
 
@@ -48,8 +49,8 @@ When a user is not actively in the app, an email is sent via Resend. Frequency i
 ┌─────────────────────────────────────────────────────────────────┐
 │                    DATABASE LAYER                               │
 │                                                                 │
-│  project_likes  post_comments  messages  reviews  contractor_   │
-│  (INSERT)       (INSERT)       (INSERT)  (INSERT) profiles      │
+│  project_likes  project_comments  messages  reviews  contractor_  │
+│  (INSERT)       (INSERT)          (INSERT)  (INSERT) profiles     │
 │       │              │             │         │    (UPDATE)      │
 │       │              │             │         │        │         │
 │       ▼              ▼             ▼         ▼        ▼         │
@@ -188,7 +189,7 @@ create index notifications_user_unread_idx
 
 ### STEP 1 — `notifications` table (Migration file 1)
 
-**File:** `supabase/migrations/20260718100000_notifications_table.sql`
+**File:** `supabase/migrations/20260720100000_notifications_table.sql`
 
 ```sql
 create table public.notifications (
@@ -221,7 +222,7 @@ alter publication supabase_realtime add table public.notifications;
 
 ### STEP 2 — 5 Trigger Functions + 5 Triggers (Migration file 2)
 
-**File:** `supabase/migrations/20260718100100_notification_triggers.sql`
+**File:** `supabase/migrations/20260720100100_notification_triggers.sql`
 
 All trigger functions are `SECURITY DEFINER` — they need elevated privileges to INSERT into `notifications` table which has no direct grant.
 
@@ -309,7 +310,7 @@ begin
     v_owner_user_id,
     'project_commented',
     coalesce(v_commenter_name, 'Someone') || ' commented on your project',
-    '"' || left(trim(new.body), 60) || '"',
+    '"' || left(trim(new.comment), 60) || '"',
     '/feed'
   );
 
@@ -318,7 +319,7 @@ end;
 $$;
 
 create trigger trg_notify_on_project_comment
-after insert on public.post_comments
+after insert on public.project_comments
 for each row
 execute function public.notify_on_project_comment();
 ```
@@ -479,7 +480,7 @@ execute function public.notify_on_verification_decision();
 
 ### STEP 3 — Read/Write RPCs (Migration file 3)
 
-**File:** `supabase/migrations/20260718100200_notification_rpcs.sql`
+**File:** `supabase/migrations/20260720100200_notification_rpcs.sql`
 
 ```sql
 -- ── get_my_notifications ───────────────────────────────────────────────────
@@ -674,16 +675,24 @@ notifications INSERT
 ```
 Run in this order in Supabase SQL Editor:
 
-1. 20260718100000_notifications_table.sql
+1. 20260720100000_notifications_table.sql
    → notifications table + index + RLS + revoke + realtime
 
-2. 20260718100100_notification_triggers.sql
+2. 20260720100100_notification_triggers.sql
    → 5 trigger functions + 5 triggers
+   (Depends on: project_likes, project_comments, project_saves,
+    messages, reviews, contractor_profiles — all already exist ✅)
 
-3. 20260718100200_notification_rpcs.sql
+3. 20260720100200_notification_rpcs.sql
    → get_my_notifications, get_unread_notification_count,
      mark_all_notifications_read, mark_notification_read
 ```
+
+> **Why `20260720` prefix?**
+> Timestamps `20260718100000`, `20260718100100` are already taken by
+> `project_feed_saves` and `delete_review_null_guard` migrations.
+> `20260719100000` is taken by `admin_overview_stats`. Notifications
+> start from `20260720` to avoid any collision.
 
 ---
 
