@@ -136,16 +136,18 @@ To test: sign in as any contractor, go to `/dashboard/portfolio`, add/delete a p
 |---|---|---|---|
 | Post/browse referrals | ❌ | `referrals.tsx` | Placeholder stub (~18 lines). Melvin didn't prioritize this — parked on the iteration list, not scheduled. **No lead/RFQ marketplace, ever** — this is not that; a future referral board would be pro-to-pro job-passing, not a paid-leads system, if it's ever built. |
 
-## 11. Admin (verification review + overview done; content moderation not started)
+## 11. Admin (verification review + overview + unified moderation done; profile moderation not started)
 
 | Flow | Status | Where | Notes |
 |---|---|---|---|
 | Admin login / access | ✅ | `/admin/*` | The `admin` role and `has_role()` check work at the DB/RLS level, and gate a real route group — `src/routes/admin/route.tsx`'s `beforeLoad` checks `user_roles` for `admin`, not just that the user is signed in. `SiteHeader` now shows an "Admin" link (via `useIsAdmin()`) when signed in as an admin — fixed 2026-07-16 (`docs/specs/2026-07-16-nav-consolidation.md`), now pointing to the overview page (`/admin`) rather than straight to `/admin/verification` — fixed 2026-07-19 alongside the overview page below. Still no way to *grant* the admin role from the app itself — that remains a direct SQL statement (see `TODO.md`). |
-| Admin overview | ✅ | `/admin` (bare landing page), `admin_get_overview_stats()` RPC | Added 2026-07-19 (`docs/specs/2026-07-19-admin-overview-page.md`). Pending-verification count (linking to `/admin/verification`), verification-status breakdown, membership-tier breakdown, reviews/projects totals. A small sub-nav (Overview \| Verification) now sits atop every `/admin/*` page. No engagement counts (likes/comments/saves) shown — deliberately deferred until there's real (non-test) traffic worth measuring. |
+| Admin overview | ✅ | `/admin` (bare landing page), `admin_get_overview_stats()` RPC | Added 2026-07-19 (`docs/specs/2026-07-19-admin-overview-page.md`). Pending-verification count (linking to `/admin/verification`), verification-status breakdown, membership-tier breakdown, reviews/projects totals. No engagement counts (likes/comments/saves) shown — deliberately deferred until there's real (non-test) traffic worth measuring. |
+| Admin moderation view | ✅ | `/admin/moderation`, `admin_list_all_reviews()`/`admin_list_all_projects()` RPCs | Added 2026-07-19 (`docs/specs/2026-07-19-admin-moderation-view.md`). Cross-contractor list of every review and every project on the platform, with a client-side company-name filter and delete buttons reusing the existing `delete_review()`/`delete_project()` RPCs as-is — no new delete logic, just a way to find content across every contractor instead of visiting each profile individually. A 3-tab sub-nav (Overview \| Verification \| Moderation) now sits atop every `/admin/*` page. |
 | Verification review/approval | ✅ | `/admin/verification` | See §5 — full detail. |
-| Content moderation (reviews) | ✅ | "Remove (admin)" action on `contractor.$slug.tsx`'s reviews list, `delete_review()` RPC | Delete-only backstop, no approval queue — see §8. |
-| Content moderation (projects) | ✅ | "Remove (admin)" action on `contractor.$slug.tsx`'s Projects section, `delete_project()` RPC | Delete-only backstop, no approval queue — see §9. Merged to `master`. |
+| Content moderation (reviews) | ✅ | "Remove (admin)" action on `contractor.$slug.tsx`'s reviews list, or from `/admin/moderation`; `delete_review()` RPC | Delete-only backstop, no approval queue — see §8. |
+| Content moderation (projects) | ✅ | "Remove (admin)" action on `contractor.$slug.tsx`'s Projects section, or from `/admin/moderation`; `delete_project()` RPC | Delete-only backstop, no approval queue — see §9. Merged to `master`. |
 | Content moderation (profiles) | ❌ | — | Not designed yet. |
+| User search/management screen | ❌ | — | Remaining, separate piece of ISSUE-17 — not addressed by the moderation view above. |
 
 ---
 
