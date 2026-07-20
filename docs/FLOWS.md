@@ -136,7 +136,7 @@ To test: sign in as any contractor, go to `/dashboard/portfolio`, add/delete a p
 |---|---|---|---|
 | Post/browse referrals | ❌ | `referrals.tsx` | Placeholder stub (~18 lines). Melvin didn't prioritize this — parked on the iteration list, not scheduled. **No lead/RFQ marketplace, ever** — this is not that; a future referral board would be pro-to-pro job-passing, not a paid-leads system, if it's ever built. |
 
-## 11. Admin (verification review + overview + unified moderation done; profile moderation not started)
+## 11. Admin (verification review + overview + unified moderation + user management done; profile moderation not started)
 
 | Flow | Status | Where | Notes |
 |---|---|---|---|
@@ -147,7 +147,7 @@ To test: sign in as any contractor, go to `/dashboard/portfolio`, add/delete a p
 | Content moderation (reviews) | ✅ | "Remove (admin)" action on `contractor.$slug.tsx`'s reviews list, or from `/admin/moderation`; `delete_review()` RPC | Delete-only backstop, no approval queue — see §8. |
 | Content moderation (projects) | ✅ | "Remove (admin)" action on `contractor.$slug.tsx`'s Projects section, or from `/admin/moderation`; `delete_project()` RPC | Delete-only backstop, no approval queue — see §9. Merged to `master`. |
 | Content moderation (profiles) | ❌ | — | Not designed yet. |
-| User search/management screen | ❌ | — | Remaining, separate piece of ISSUE-17 — not addressed by the moderation view above. |
+| User search/management screen | ✅ | `/admin/users`, `admin_list_contractors()`/`admin_set_membership_tier()`/`admin_set_featured()` RPCs | Added 2026-07-20 (`docs/specs/2026-07-20-admin-user-management.md`) — the final piece of ISSUE-17. Lists every contractor, filterable by company name, account (login) email, or public contact email. Lets an admin manually set membership tier (Free/Pro/Elite) and the `featured` flag directly — both already-locked-down columns the status-protection trigger explicitly exempts admin-initiated changes for, not a new bypass. **Manually overriding tier bypasses the normal Stripe checkout flow** — a future Stripe webhook event for that contractor (renewal, cancellation, etc.) can silently revert the override; the page shows a visible warning about this. A 4th sub-nav tab (Overview \| Verification \| Moderation \| Users) now sits atop every `/admin/*` page. |
 
 ---
 
