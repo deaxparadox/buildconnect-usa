@@ -3,6 +3,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { useCities } from "@/hooks/use-cities";
 
 export const Route = createFileRoute("/admin/users")({
   head: () => ({ meta: [{ title: "Users — Admin — BuildConnect USA" }] }),
@@ -18,7 +19,7 @@ interface ContractorRow {
   contact_email: string | null;
   login_email: string;
   slug: string;
-  city: string | null;
+  city_id: string | null;
   state: string | null;
   verification_status: "unverified" | "pending" | "verified" | "rejected";
   membership_tier: MembershipTier;
@@ -29,15 +30,23 @@ interface ContractorRow {
 function AdminUsers() {
   const [contractors, setContractors] = useState<ContractorRow[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
   const [search, setSearch] = useState("");
   const [savingTierId, setSavingTierId] = useState<string | null>(null);
   const [savingFeaturedId, setSavingFeaturedId] = useState<string | null>(null);
+  const { data: cities } = useCities();
+  const cityNameById = useMemo(() => new Map((cities ?? []).map((c) => [c.id, c.name])), [cities]);
 
   useEffect(() => {
     (supabase as any)
       .rpc("admin_list_contractors")
-      .then(({ data, error }: { data: ContractorRow[] | null; error: unknown }) => {
-        if (!error) setContractors((data ?? []) as ContractorRow[]);
+      .then(({ data, error: rpcError }: { data: ContractorRow[] | null; error: unknown }) => {
+        if (rpcError) {
+          toast.error(rpcError instanceof Error ? rpcError.message : "Failed to load users");
+          setError(true);
+          return;
+        }
+        setContractors((data ?? []) as ContractorRow[]);
       })
       .finally(() => setLoading(false));
   }, []);
@@ -65,7 +74,7 @@ function AdminUsers() {
       if (error) throw error;
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to update membership tier");
-      if (prev) {
+      if (prev !== undefined) {
         setContractors((cs) => cs.map((c) => (c.id === contractorId ? { ...c, membership_tier: prev } : c)));
       }
     } finally {
@@ -113,11 +122,15 @@ function AdminUsers() {
         className="mt-6 w-full border border-border bg-background p-2 text-sm"
       />
 
-      {filtered.length === 0 ? (
+      {error ? (
+        <p className="mt-8 text-destructive">Something went wrong loading users.</p>
+      ) : filtered.length === 0 ? (
         <p className="mt-8 text-muted-foreground">No contractors match.</p>
       ) : (
         <div className="mt-6 divide-y divide-border border border-border">
-          {filtered.map((c) => (
+          {filtered.map((c) => {
+            const cityName = c.city_id ? cityNameById.get(c.city_id) : undefined;
+            return (
             <div key={c.id} className="flex flex-wrap items-center gap-4 p-4">
               <div className="min-w-[200px] flex-1">
                 <Link to="/contractor/$slug" params={{ slug: c.slug }} className="font-medium hover:underline">
@@ -125,8 +138,8 @@ function AdminUsers() {
                 </Link>
                 <p className="text-sm text-muted-foreground">{c.login_email}</p>
                 <p className="text-sm text-muted-foreground">
-                  {c.city}
-                  {c.city && c.state ? ", " : ""}
+                  {cityName}
+                  {cityName && c.state ? ", " : ""}
                   {c.state}
                 </p>
               </div>
@@ -151,7 +164,8 @@ function AdminUsers() {
                 Featured
               </label>
             </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>
