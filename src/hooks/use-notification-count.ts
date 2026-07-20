@@ -35,6 +35,9 @@ export function useNotificationCount() {
         },
         () => {
           qc.invalidateQueries({ queryKey: ["notification_count", myId] });
+          // Also bust the notifications list so the dropdown shows fresh data
+          // when opened after a new notification arrives.
+          qc.invalidateQueries({ queryKey: ["notifications"] });
         }
       )
       .subscribe();
