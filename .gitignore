@@ -41,3 +41,9 @@ supabase/.temp/
 
 # Subagent-driven-development scratch (briefs, reports, review diffs, progress ledger)
 .superpowers/sdd/
+
+# Brainstorming visual-companion tool's local session state (server pid,
+# session token, generated HTML) -- never meant to be committed, and its
+# absence from this file once let a subagent's broad `git add` sweep it
+# into an unrelated commit (found 2026-07-21 final-review fix cycle).
+.superpowers/brainstorm/

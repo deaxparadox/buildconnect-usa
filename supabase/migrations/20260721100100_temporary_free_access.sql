@@ -108,7 +108,10 @@ BEGIN
                      -- initiation -- no tier check, satisfies "Free can reply."
   END IF;
 
-  -- No existing conversation: this call would CREATE one, i.e. initiate.
+  -- No existing conversation: this call would CREATE one, i.e. initiate --
+  -- when re-gated (messaging_paid_only := true), this is caller-side: a
+  -- Pro/Elite contractor can still message a Free contractor (the gate is
+  -- on the CALLER, not the target).
   IF messaging_paid_only THEN
     SELECT membership_tier INTO caller_tier
     FROM public.contractor_profiles WHERE user_id = me;
