@@ -9,7 +9,6 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/use-auth";
 import { useCities } from "@/hooks/use-cities";
-import { useOwnMembershipTier } from "@/hooks/use-own-membership-tier";
 import { ContractorReviewsSection, type ReviewWithReviewer } from "@/components/contractor-reviews-section";
 import { ContractorProjectsSection, type ProjectWithPhotos } from "@/components/contractor-projects-section";
 
@@ -87,7 +86,6 @@ function ContractorPage() {
   const { slug } = Route.useParams();
   const { data: c } = useSuspenseQuery(contractorQuery(slug));
   const { user, loading: authLoading } = useAuth();
-  const { tier: myTier, isLoading: loadingTier } = useOwnMembershipTier();
   const { data: cities } = useCities();
   const navigate = useNavigate();
   const [messaging, setMessaging] = useState(false);
@@ -211,17 +209,6 @@ function ContractorPage() {
               ) : user ? (
                 user.id === c.user_id ? (
                   <li className="text-muted-foreground">This is your own profile.</li>
-                ) : loadingTier ? (
-                  // useOwnMembershipTier's query is still in flight -- render
-                  // nothing rather than flash the "Upgrade" prompt at a
-                  // Pro/Elite user before we actually know their tier.
-                  null
-                ) : myTier === "free" || myTier === null ? (
-                  <li>
-                    <Button size="sm" asChild variant="outline">
-                      <Link to="/pricing">Upgrade to message contractors</Link>
-                    </Button>
-                  </li>
                 ) : (
                   <li>
                     <Button size="sm" onClick={() => handleMessage()} disabled={messaging}>

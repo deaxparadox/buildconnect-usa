@@ -408,17 +408,17 @@ function DirectoryPagination({ page, totalCount }: { page: number; totalCount: n
 function DirectoryPage() {
   const search = Route.useSearch();
   const { user, loading: authLoading } = useAuth();
-  const { tier, isLoading: loadingTier } = useOwnMembershipTier();
+  const { isLoading: loadingTier } = useOwnMembershipTier();
   const { data: cities } = useCities();
   const { data: trades } = useTrades();
   // Auth resolves asynchronously after first paint (useAuth starts at
   // user=null/loading=true), and useOwnMembershipTier reports isLoading:false
   // whenever userId is still undefined -- so tier-loading alone isn't a
   // reliable "we know the real state" signal on first mount. Fold both into
-  // one flag so we never render the sign-in/upgrade prompt before auth is
+  // one flag so we never render the sign-in prompt before auth is
   // actually known.
   const stillResolving = authLoading || loadingTier;
-  const canBrowse = !!user && !stillResolving && tier !== "free" && tier !== null;
+  const canBrowse = !!user && !stillResolving;
   const { data: rows, isLoading, isError, refetch } = useDirectorySearch(search, cities, trades, canBrowse);
   const totalCount = rows?.[0]?.total_count ?? 0;
 
