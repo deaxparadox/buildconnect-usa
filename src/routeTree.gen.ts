@@ -9,6 +9,7 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as WaitlistRouteImport } from './routes/waitlist'
 import { Route as ReferralsRouteImport } from './routes/referrals'
 import { Route as PricingRouteImport } from './routes/pricing'
 import { Route as FeedRouteImport } from './routes/feed'
@@ -32,6 +33,11 @@ import { Route as AuthenticatedDashboardPortfolioRouteImport } from './routes/_a
 import { Route as AuthenticatedDashboardMessagesIndexRouteImport } from './routes/_authenticated/dashboard/messages/index'
 import { Route as AuthenticatedDashboardMessagesConversationIdRouteImport } from './routes/_authenticated/dashboard/messages/$conversationId'
 
+const WaitlistRoute = WaitlistRouteImport.update({
+  id: '/waitlist',
+  path: '/waitlist',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ReferralsRoute = ReferralsRouteImport.update({
   id: '/referrals',
   path: '/referrals',
@@ -158,6 +164,7 @@ export interface FileRoutesByFullPath {
   '/feed': typeof FeedRoute
   '/pricing': typeof PricingRoute
   '/referrals': typeof ReferralsRoute
+  '/waitlist': typeof WaitlistRoute
   '/dashboard': typeof AuthenticatedDashboardRouteRouteWithChildren
   '/admin/moderation': typeof AdminModerationRoute
   '/admin/users': typeof AdminUsersRoute
@@ -180,6 +187,7 @@ export interface FileRoutesByTo {
   '/feed': typeof FeedRoute
   '/pricing': typeof PricingRoute
   '/referrals': typeof ReferralsRoute
+  '/waitlist': typeof WaitlistRoute
   '/admin/moderation': typeof AdminModerationRoute
   '/admin/users': typeof AdminUsersRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
@@ -204,6 +212,7 @@ export interface FileRoutesById {
   '/feed': typeof FeedRoute
   '/pricing': typeof PricingRoute
   '/referrals': typeof ReferralsRoute
+  '/waitlist': typeof WaitlistRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRouteRouteWithChildren
   '/admin/moderation': typeof AdminModerationRoute
   '/admin/users': typeof AdminUsersRoute
@@ -229,6 +238,7 @@ export interface FileRouteTypes {
     | '/feed'
     | '/pricing'
     | '/referrals'
+    | '/waitlist'
     | '/dashboard'
     | '/admin/moderation'
     | '/admin/users'
@@ -251,6 +261,7 @@ export interface FileRouteTypes {
     | '/feed'
     | '/pricing'
     | '/referrals'
+    | '/waitlist'
     | '/admin/moderation'
     | '/admin/users'
     | '/auth/reset-password'
@@ -274,6 +285,7 @@ export interface FileRouteTypes {
     | '/feed'
     | '/pricing'
     | '/referrals'
+    | '/waitlist'
     | '/_authenticated/dashboard'
     | '/admin/moderation'
     | '/admin/users'
@@ -299,12 +311,20 @@ export interface RootRouteChildren {
   FeedRoute: typeof FeedRoute
   PricingRoute: typeof PricingRoute
   ReferralsRoute: typeof ReferralsRoute
+  WaitlistRoute: typeof WaitlistRoute
   AuthResetPasswordRoute: typeof AuthResetPasswordRoute
   ContractorSlugRoute: typeof ContractorSlugRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/waitlist': {
+      id: '/waitlist'
+      path: '/waitlist'
+      fullPath: '/waitlist'
+      preLoaderRoute: typeof WaitlistRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/referrals': {
       id: '/referrals'
       path: '/referrals'
@@ -530,6 +550,7 @@ const rootRouteChildren: RootRouteChildren = {
   FeedRoute: FeedRoute,
   PricingRoute: PricingRoute,
   ReferralsRoute: ReferralsRoute,
+  WaitlistRoute: WaitlistRoute,
   AuthResetPasswordRoute: AuthResetPasswordRoute,
   ContractorSlugRoute: ContractorSlugRoute,
 }
